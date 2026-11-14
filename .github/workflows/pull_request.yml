@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: "24"
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
         with:
           version: 10
       - name: Get pnpm store directory
@@ -53,7 +53,7 @@ jobs:
         with:
           node-version: "24"
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
         with:
           version: 10
       - name: Get pnpm store directory
@@ -83,7 +83,7 @@ jobs:
         with:
           node-version: "24"
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
         with:
           version: 10
       - name: Get pnpm store directory
@@ -103,7 +103,7 @@ jobs:
       - name: Run Biome lint
         run: pnpm run lint
 
-  api-tests:
+  tests:
     needs: [biome-format, biome-lint]
     runs-on: ubuntu-latest
     steps:
@@ -114,7 +114,7 @@ jobs:
         with:
           node-version: "24"
       - name: Install pnpm
-        uses: pnpm/action-setup@v6
+        uses: pnpm/action-setup@v6.1.1
         with:
           version: 10
       - name: Get pnpm store directory
@@ -133,5 +133,11 @@ jobs:
         run: pnpm install
       - name: Build shared package (required for backend imports)
         run: pnpm --filter @playwright-reports/shared build
+      - name: Unit tests
+        run: pnpm run test
+      - name: API tests
+        run: pnpm run test:api
+      - name: Install browsers
+        run: pnpm exec playwright install chromium --with-deps
       - name: Execute E2E tests
         run: pnpm run test:e2e
