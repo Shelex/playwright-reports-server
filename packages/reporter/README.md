@@ -79,15 +79,18 @@ The Test Quarantine feature allows you to automatically skip tests that have bee
 
 To enable automatic skipping of quarantined tests:
 
-1. Import the extended `test` fixture from the reporter package
-2. Enable `skipQuarantinedTests` in the reporter configuration
-3. Use the extended `test` fixture in your config
+1. Enable `skipQuarantinedTests` in the reporter configuration
+2. Point `globalSetup` at the reporter so the quarantine list is loaded before tests start
+3. Import the extended `test` fixture in your spec files (`test: test` in `playwright.config.ts` is not a Playwright option)
+
+`enabled` defaults to `true`, so you do not need to set it for quarantine skipping to work.
 
 ```typescript
 import { defineConfig } from '@playwright/test';
-import { test } from '@shelex/playwright-reporter';
 
 export default defineConfig({
+  // Loads the quarantine list before any test starts
+  globalSetup: '@shelex/playwright-reporter/quarantineSetup',
   reporter: [
     ['blob', { outputFile: 'test-results/blob.zip' }],
     [
@@ -106,14 +109,21 @@ export default defineConfig({
       },
     ],
   ],
-  // Use the extended test fixture that checks quarantine status
-  test: test,
+});
+```
+
+```typescript
+// example.spec.ts
+import { test, expect } from '@shelex/playwright-reporter';
+
+test('checkout', async ({ page }) => {
+  // quarantined tests are skipped automatically
 });
 ```
 
 ### The `checkQuarantine` Fixture
 
-The reporter exports an extended `test` fixture that includes a `checkQuarantine` hook which is responsible for checking if a test is quarantined.
+The reporter exports an extended `test` fixture that includes a `checkQuarantine` hook which is responsible for checking if a test is quarantined. Spec files must import `test` from the reporter package for that hook to run.
 
 ### Configuration Options
 
@@ -126,12 +136,13 @@ The reporter exports an extended `test` fixture that includes a `checkQuarantine
 
 When `skipQuarantinedTests` is enabled:
 
-1. **Before tests run** (`onBegin`):
-   - The reporter fetches quarantined tests from `/api/tests?status=quarantined&project=<your_project>`
+1. **Before tests run** (`globalSetup`):
+   - The reporter fetches every page of quarantined tests from `/api/tests?status=quarantined&project=<your_project>`
    - Results are written to `quarantineFilePath`
+   - If the server is unreachable, the reporter logs a warning and runs every test
 
 2. **During each test** (`checkQuarantine` fixture):
-   - The fixture reads the quarantine file
+   - The fixture loads the quarantine list for this run
    - Checks if `testId` matches any quarantined test ID
    - If matched skips the test
 
@@ -141,15 +152,16 @@ When `skipQuarantinedTests` is enabled:
 
 ### Troubleshooting
 
-**Quarantine file not found warning:**
+**Quarantine list could not be loaded:**
 ```
-[checkQuarantinedTests] Quarantine file not found at ./quarantine.json, proceeding without skipping tests.
+[checkQuarantinedTests] Could not load quarantined tests, proceeding without skipping: ...
 ```
-Ensure the reporter can fetch quarantined tests from the server (check network and authentication).
+The run fails open and executes every test. Check that the reporter can reach the server (network, URL, and authentication).
 
 **Tests not being skipped:**
 - Verify `skipQuarantinedTests: true` is set
-- Verify you're using the extended `test` fixture: `import { test } from '@shelex/playwright-reporter'`
+- Verify spec files import the extended fixture: `import { test } from '@shelex/playwright-reporter'`
+- Verify `globalSetup` is set to `@shelex/playwright-reporter/quarantineSetup`
 - Check the `project` in `resultDetails` matches the project name in the server, if you do not have the project - it can be skipped
 - Ensure the quarantine file is being generated correctly
 

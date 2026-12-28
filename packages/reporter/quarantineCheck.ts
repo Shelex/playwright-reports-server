@@ -1,12 +1,27 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { test as base } from '@playwright/test';
-import { DEFAULT_OPTIONS } from './config';
-import type { PublicReporterOptions } from './types';
+import {
+  fetchAndStoreQuarantinedTests,
+  findQuarantineReporterOptions,
+  type QuarantinedTest,
+} from './quarantine.js';
+import type { PublicReporterOptions } from './types.js';
 
-interface QuarantinedTest {
-  id: string;
-  reason: string;
+let quarantineLoad: Promise<QuarantinedTest[]> | undefined;
+
+async function loadQuarantinedTests(
+  reporterOptions: PublicReporterOptions
+): Promise<QuarantinedTest[]> {
+  // Always fetch for this run so a leftover quarantine.json cannot skip the wrong tests,
+  // and so the first tests do not depend on reporter onBegin (which Playwright does not await).
+  try {
+    return await fetchAndStoreQuarantinedTests(reporterOptions);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[checkQuarantinedTests] Could not load quarantined tests, proceeding without skipping: ${message}`
+    );
+    return [];
+  }
 }
 
 // biome-ignore lint/suspicious/noConfusingVoidType: `void` is the idiomatic type for a Playwright auto-fixture with no value
@@ -14,45 +29,16 @@ export const test = base.extend<{ checkQuarantine: void }>({
   checkQuarantine: [
     // biome-ignore lint/correctness/noEmptyPattern: need an object
     async ({}, use, testInfo) => {
-      const reporter = testInfo.config.reporter.find((reporter) => {
-        const reporterOptions = reporter?.at(1) as PublicReporterOptions;
-        if (!reporterOptions) {
-          return false;
-        }
-
-        // Heuristic for "this is our reporter" - anything that opts into quarantine skipping.
-        return reporterOptions.enabled && reporterOptions.skipQuarantinedTests;
-      });
-
-      if (!reporter) {
-        return await use();
-      }
-
-      const reporterOptions = reporter?.at(1) as PublicReporterOptions;
+      const reporterOptions = findQuarantineReporterOptions(testInfo.config.reporter as unknown[]);
 
       if (!reporterOptions) {
         return await use();
       }
 
-      const quarantineFilePath =
-        reporterOptions.quarantineFilePath ?? DEFAULT_OPTIONS.quarantineFilePath;
-      const absolutePath = resolve(quarantineFilePath);
-
-      if (!existsSync(absolutePath)) {
-        console.warn(
-          `[checkQuarantinedTests] Quarantine file not found at ${absolutePath}, proceeding without skipping tests.`
-        );
-        return await use();
+      if (!quarantineLoad) {
+        quarantineLoad = loadQuarantinedTests(reporterOptions);
       }
-
-      let quarantined: QuarantinedTest[] = [];
-      try {
-        const fileContent = readFileSync(absolutePath, 'utf-8');
-        quarantined = JSON.parse(fileContent) as QuarantinedTest[];
-      } catch (error) {
-        console.error(`[checkQuarantinedTests] Failed to read or parse quarantine file:`, error);
-        return await use();
-      }
+      const quarantined = await quarantineLoad;
 
       const quarantineRecord = quarantined.find((record) => record.id === testInfo.testId);
 

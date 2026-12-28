@@ -184,40 +184,61 @@ export class ReportServerClient {
       headers.Authorization = this.options.token;
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.options.requestTimeout ?? 30_000);
+    const pageSize = 500;
+    const collected: Array<{ id: string; reason: string }> = [];
+    let offset = 0;
 
-    const params = new URLSearchParams();
-    if (project) params.set('project', project);
-    params.set('status', 'quarantined');
+    while (true) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.options.requestTimeout ?? 30_000);
 
-    try {
-      const resp = await fetch(`${this.baseUrl}/api/tests?${params}`, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      });
+      const params = new URLSearchParams();
+      if (project) params.set('project', project);
+      params.set('status', 'quarantined');
+      params.set('limit', String(pageSize));
+      params.set('offset', String(offset));
+      params.set('slim', '1');
 
-      clearTimeout(timeoutId);
+      try {
+        const resp = await fetch(`${this.baseUrl}/api/tests?${params}`, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+        });
 
-      if (!resp.ok) {
-        const text = await resp.text().catch(() => '');
-        throw new Error(
-          `[ReportServerClient] Failed to get list of quarantined tests ${resp.status}: ${text.slice(0, 500)}`
-        );
+        clearTimeout(timeoutId);
+
+        if (!resp.ok) {
+          const text = await resp.text().catch(() => '');
+          throw new Error(
+            `[ReportServerClient] Failed to get list of quarantined tests ${resp.status}: ${text.slice(0, 500)}`
+          );
+        }
+
+        const tests = (await resp.json()) as {
+          data: Array<{ testId: string; quarantineReason?: string }>;
+          total?: number;
+        };
+
+        const page = tests.data ?? [];
+        for (const test of page) {
+          collected.push({
+            id: test.testId,
+            reason: test.quarantineReason ?? '',
+          });
+        }
+
+        offset += page.length;
+        const reachedTotal = typeof tests.total === 'number' && offset >= tests.total;
+        if (page.length === 0 || page.length < pageSize || reachedTotal) {
+          break;
+        }
+      } catch (err) {
+        clearTimeout(timeoutId);
+        throw err;
       }
-
-      const tests = (await resp.json()) as {
-        data: Array<{ testId: string; quarantineReason: string }>;
-      };
-
-      return tests.data.map((test) => ({
-        id: test.testId,
-        reason: test.quarantineReason,
-      }));
-    } catch (err) {
-      clearTimeout(timeoutId);
-      throw err;
     }
+
+    return collected;
   }
 }
