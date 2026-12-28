@@ -1,9 +1,9 @@
 import { execSync } from 'node:child_process';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FullConfig, Reporter } from '@playwright/test/reporter';
 import { ReportServerClient } from './client.js';
 import { DEFAULT_OPTIONS } from './config.js';
+import { loadQuarantineListFailOpen } from './quarantine.js';
 import type { PublicReporterOptions, ReporterOptions } from './types.js';
 
 /*
@@ -65,23 +65,9 @@ class ReporterPlaywrightReportsServer implements Reporter {
     }
 
     if (this.rpOptions.skipQuarantinedTests) {
-      const tests = await this.client.getQuarantinedTests(this.rpOptions.resultDetails.project);
-      console.debug(`[ReporterPlaywrightReportsServer] got ${tests.length} quarantined tests`);
-      try {
-        await fs.writeFile(
-          this.rpOptions.quarantineFilePath,
-          JSON.stringify(tests, null, 2),
-          'utf-8'
-        );
-        console.debug(
-          `[ReporterPlaywrightReportsServer] quarantine file written to ${this.rpOptions.quarantineFilePath}`
-        );
-      } catch (e) {
-        console.error(
-          `[ReporterPlaywrightReportsServer] failed to write quarantine file:`,
-          e instanceof Error ? e.message : String(e)
-        );
-      }
+      // Playwright does not await onBegin, so this write can race the first tests.
+      // Prefer globalSetup (`quarantineSetup`); the fixture fetches the list itself as well.
+      await loadQuarantineListFailOpen(this.rpOptions);
     }
 
     this.pwConfig = config;
@@ -129,4 +115,5 @@ class ReporterPlaywrightReportsServer implements Reporter {
 }
 
 export { expect, test } from './quarantineCheck.js';
+export { default as quarantineSetup } from './quarantineSetup.js';
 export default ReporterPlaywrightReportsServer;

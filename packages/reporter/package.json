@@ -15,6 +15,10 @@
     "./quarantineCheck": {
       "types": "./dist/quarantineCheck.d.ts",
       "default": "./dist/quarantineCheck.js"
+    },
+    "./quarantineSetup": {
+      "types": "./dist/quarantineSetup.d.ts",
+      "default": "./dist/quarantineSetup.js"
     }
   },
   "scripts": {

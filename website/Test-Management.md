@@ -41,17 +41,16 @@ Both are reversible from the UI. Auto-quarantine doesn't lock you in; the un-qua
 
 The skip happens in the reporter, not via a server:
 
-1. **At test run start**, the reporter asks the server for the current quarantine list and writes it to a local file (default `./quarantine.json`).
-2. **For each test**, the extended `test` fixture checks that file. If the test ID matches, it skips with the server's reason as the skip message.
+1. **At test run start**, `globalSetup` asks the server for the current quarantine list (every page, not just the first 100) and writes it to a local file (default `./quarantine.json`).
+2. **For each test**, the extended `test` fixture checks that list. If the test ID matches, it skips with the server's reason as the skip message.
 3. **At the end**, results upload as normal.
 
-To turn it on, use the extended `test` fixture and add the option:
+To turn it on, add the reporter option, load the list in `globalSetup`, and import the extended `test` fixture in your spec files. `test: test` in `playwright.config.ts` is not a Playwright option, so the fixture has to be imported where tests are declared. `enabled` defaults to `true`.
 
 ```ts
 // playwright.config.ts
-import { test } from '@shelex/playwright-reporter';
-
 export default defineConfig({
+  globalSetup: '@shelex/playwright-reporter/quarantineSetup',
   reporter: [
     ['blob', { outputFile: 'test-results/blob.zip' }],
     ['@shelex/playwright-reporter', {
@@ -62,7 +61,15 @@ export default defineConfig({
       quarantineFilePath: './quarantine.json',  // optional
     }],
   ],
-  test: test,   // the extended fixture
+});
+```
+
+```ts
+// example.spec.ts
+import { test } from '@shelex/playwright-reporter';
+
+test('checkout', async ({ page }) => {
+  // quarantined tests are skipped automatically
 });
 ```
 
