@@ -28,11 +28,11 @@ const channel: NotificationChannel = {
 };
 const rule: NotificationRule = {
   id: 'rule-1',
-  name: 'On upload',
   kind: 'event',
   event: 'report_uploaded',
   condition: 'always',
   enabled: true,
+  projectFilter: { mode: 'all' },
 };
 channel.rules = [rule];
 
