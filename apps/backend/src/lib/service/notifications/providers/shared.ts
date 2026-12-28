@@ -10,6 +10,26 @@ import type { DispatchResult } from './types.js';
 
 const PER_ATTEMPT_TIMEOUT_MS = 5_000;
 const BACKOFFS_MS = [1_000, 4_000];
+/** Upper bound on how long a Retry-After header can hold up a delivery. */
+export const MAX_RETRY_AFTER_MS = 60_000;
+
+export function parseRetryAfterMs(header: string | null, now = Date.now()): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  let ms: number | undefined;
+  if (/^\d+$/.test(trimmed)) {
+    ms = Number.parseInt(trimmed, 10) * 1000;
+  } else {
+    const date = Date.parse(trimmed);
+    if (Number.isFinite(date)) ms = date - now;
+  }
+  if (ms === undefined || !Number.isFinite(ms) || ms <= 0) return undefined;
+  return Math.min(ms, MAX_RETRY_AFTER_MS);
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
 
 export function resolveTemplate(
   rule: NotificationRule,
@@ -39,12 +59,7 @@ async function attempt(
     const text = await response.text().catch(() => '');
     const trimmed = text.slice(0, 200).trim() || `HTTP ${response.status}`;
 
-    let retryAfterMs: number | undefined;
-    const retryAfter = response.headers.get('Retry-After');
-    if (retryAfter) {
-      const secs = Number.parseInt(retryAfter, 10);
-      if (Number.isFinite(secs) && secs > 0) retryAfterMs = secs * 1000;
-    }
+    const retryAfterMs = parseRetryAfterMs(response.headers.get('Retry-After'));
     return { ok: false, status: response.status, error: trimmed, retryAfterMs };
   } catch (err) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
@@ -65,8 +80,8 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Retries on network/5xx with backoff (honouring Retry-After); 4xx fails fast.
-// Records circuit-breaker success/failure for the channel.
+// Retries on network, 429, and 5xx with backoff (honouring a capped Retry-After);
+// other 4xx fails fast. Records circuit-breaker success/failure for the channel.
 export async function postWithRetry(
   channelId: string,
   doFetch: (signal: AbortSignal) => Promise<Response>
@@ -88,7 +103,7 @@ export async function postWithRetry(
     lastError = result.error;
     lastStatus = result.status;
 
-    if (result.status !== undefined && result.status >= 400 && result.status < 500) {
+    if (result.status !== undefined && !isRetryableStatus(result.status)) {
       return { ok: false, attempts, httpStatus: lastStatus, error: lastError };
     }
 

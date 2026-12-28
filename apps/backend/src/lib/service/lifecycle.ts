@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { STORAGE_TYPES } from '@playwright-reports/shared';
+import { type NotificationRule, STORAGE_TYPES } from '@playwright-reports/shared';
 import { env } from '../../config/env.js';
 import { initAuthBootstrap } from '../auth/bootstrap.js';
 import { githubSyncCron } from '../githubSync/cronManager.js';
@@ -16,8 +16,14 @@ import { githubSyncDb, llmTasksDb, reportDb, resultDb, siteConfigDb } from './db
 import { getKysely } from './db/kysely.js';
 import { migrateToLatest } from './db/migrations/index.js';
 import { litestreamService } from './litestream.js';
+import { notificationOutboxWorker } from './notifications/delivery.js';
 import { notificationScheduler } from './notifications/scheduler.js';
+import { eventVariablesForCondition, scheduleVariables } from './notifications/variables.js';
 import { type RecoveredTraces, recoverFromFullDisk, storageGuard } from './storageGuard.js';
+
+function allowlistForRule(rule: NotificationRule): ReadonlySet<string> {
+  return rule.kind === 'event' ? eventVariablesForCondition(rule.condition) : scheduleVariables();
+}
 
 const createdLifecycle = Symbol.for('playwright.reports.lifecycle');
 const instance = globalThis as typeof globalThis & {
@@ -152,6 +158,7 @@ export class Lifecycle {
 
       try {
         notificationScheduler.reload(configCache.config?.notifications);
+        notificationOutboxWorker.start(allowlistForRule);
       } catch (err) {
         console.warn(
           `[lifecycle] notification scheduler reload failed: ${
@@ -184,6 +191,8 @@ export class Lifecycle {
       }
 
       githubSyncCron.stop();
+
+      notificationOutboxWorker.stop();
 
       try {
         notificationScheduler.stopAll();

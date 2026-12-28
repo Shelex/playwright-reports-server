@@ -33,6 +33,16 @@ export interface NotificationLogRow {
   created_at: number;
 }
 
+export interface NotificationOutboxRow {
+  id: string;
+  channel_id: string;
+  rule_id: string;
+  context: string;
+  attempts: number;
+  next_attempt_at: number;
+  created_at: number;
+}
+
 export interface ProjectLlmSummariesRow {
   project: string;
   summary: string;
@@ -496,6 +506,7 @@ export interface Database {
   llm_tasks: LlmTasksRow;
   notification_log: NotificationLogRow;
   notification_state: NotificationStateRow;
+  notification_outbox: NotificationOutboxRow;
   project_llm_summaries: ProjectLlmSummariesRow;
   quality_dashboards: QualityDashboardsRow;
   quality_dashboard_nodes: QualityDashboardNodesRow;

@@ -95,14 +95,29 @@ async function resultExists(resultId: string): Promise<boolean> {
   return pathIsFile(path.join(RESULTS_FOLDER, `${resultId}.zip`));
 }
 
+// A file that is already gone counts as deleted; any other failure is reported
+// so the caller does not treat the delete as complete.
 async function deleteResults(resultsIds: string[]) {
-  await Promise.allSettled(resultsIds.map((id) => deleteResult(id)));
+  const outcomes = await Promise.allSettled(resultsIds.map((id) => deleteResult(id)));
+  const failures = outcomes
+    .filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
+    .map((outcome) =>
+      outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
+    );
+  if (failures.length > 0) {
+    throw new Error(`failed to delete ${failures.length} result file(s): ${failures.join('; ')}`);
+  }
 }
 
 async function deleteResult(resultId: string) {
-  const resultPath = path.join(RESULTS_FOLDER, resultId);
+  const resultPath = path.join(RESULTS_FOLDER, `${resultId}.zip`);
 
-  await withError(fs.unlink(`${resultPath}.zip`));
+  try {
+    await fs.unlink(resultPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw new Error(`failed to delete ${resultPath}: ${(error as Error).message}`);
+  }
 }
 
 async function deleteReports(reports: ReportPath[]): Promise<string[]> {
@@ -114,7 +129,13 @@ async function deleteReports(reports: ReportPath[]): Promise<string[]> {
     }
     return report.reportID;
   });
-  return outcomes.filter((id): id is string => id !== null);
+  const deleted = outcomes.filter((id): id is string => id !== null);
+  if (deleted.length < reports.length) {
+    throw new Error(
+      `failed to delete files for ${reports.length - deleted.length} of ${reports.length} report(s)`
+    );
+  }
+  return deleted;
 }
 
 async function deleteReport(reportId: string, storagePath?: string | null) {

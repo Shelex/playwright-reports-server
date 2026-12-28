@@ -71,6 +71,19 @@ export function buildS3ReplicaLines(options: S3ReplicaOptions): string[] {
   return lines;
 }
 
+const RESTART_BASE_DELAY_MS = 1_000;
+const RESTART_MAX_DELAY_MS = 60_000;
+/** A replication process that stayed up this long resets the restart backoff. */
+const STABLE_RUN_MS = 60_000;
+
+/**
+ * Litestream exits non-zero both when no replica exists yet and when a restore
+ * genuinely failed. Only the first case may start with a fresh database.
+ */
+export function isNoBackupError(message: string): boolean {
+  return /no matching backups|no backups?( found)?/i.test(message);
+}
+
 const litestreamProcess = Symbol.for('playwright.reports.litestream');
 const instance = globalThis as typeof globalThis & {
   [litestreamProcess]?: LitestreamService;
@@ -84,6 +97,10 @@ export class LitestreamService {
   private process: ChildProcess | null = null;
   private configPath: string;
   private readonly dbPath: string;
+  private stopping = false;
+  private restartTimer: NodeJS.Timeout | null = null;
+  private restartAttempts = 0;
+  private startedAt = 0;
 
   private constructor() {
     this.dbPath = path.join(process.cwd(), 'data', 'metadata.db');
@@ -358,10 +375,12 @@ ${replicaLines.join('\n')}
   private runLitestream(
     args: string,
     timeoutMs: number
-  ): Promise<{ error: Error | null; stdout: string }> {
+  ): Promise<{ error: Error | null; stdout: string; stderr: string }> {
     return new Promise((resolve) => {
-      exec(`litestream ${args}`, { env: { ...process.env }, timeout: timeoutMs }, (error, stdout) =>
-        resolve({ error, stdout: stdout ?? '' })
+      exec(
+        `litestream ${args}`,
+        { env: { ...process.env }, timeout: timeoutMs },
+        (error, stdout, stderr) => resolve({ error, stdout: stdout ?? '', stderr: stderr ?? '' })
       );
     });
   }
@@ -390,16 +409,33 @@ ${replicaLines.join('\n')}
     return true;
   }
 
+  /**
+   * Restores the database onto a volume that has none. Returns false only when
+   * the replica holds no backup yet. Any other failure throws: starting with an
+   * empty database would hide every report and then replicate that empty state
+   * over the backup.
+   */
   private async restoreFromRemote(): Promise<boolean> {
-    const { error } = await this.runLitestream(
+    const { error, stderr } = await this.runLitestream(
       `restore -config ${this.cliConfigArg} -o "${this.dbPath}" ${this.cliDbArg}`,
       60000
     );
-    if (error) {
-      console.error('[litestream] Restore failed:', error.message);
-      return false;
-    }
-    return true;
+    if (!error) return true;
+
+    const output = `${error.message}\n${stderr}`;
+    if (isNoBackupError(output)) return false;
+
+    // A partial file left by the failed restore would count as a local database
+    // on the next boot and skip the restore entirely.
+    await withError(fs.rm(this.dbPath, { force: true }));
+    await withError(fs.rm(`${this.dbPath}-wal`, { force: true }));
+    await withError(fs.rm(`${this.dbPath}-shm`, { force: true }));
+
+    throw new Error(
+      `[litestream] restore failed and no local database exists, refusing to start with an empty database: ${
+        stderr.trim() || error.message
+      }`
+    );
   }
 
   private describeTarget(): string {
@@ -437,27 +473,56 @@ ${replicaLines.join('\n')}
 
     console.log(`[litestream] starting replication for ${this.dbPath}`);
 
-    this.process = spawn('litestream', ['replicate', '-config', this.configPath], {
+    this.stopping = false;
+    const child = spawn('litestream', ['replicate', '-config', this.configPath], {
       stdio: 'pipe',
       env: { ...process.env },
     });
+    this.process = child;
+    this.startedAt = Date.now();
 
-    this.process.stdout?.on('data', (data) => {
+    child.stdout?.on('data', (data) => {
       console.log(`[litestream] ${data.toString().trim()}`);
     });
 
-    this.process.stderr?.on('data', (data) => {
+    child.stderr?.on('data', (data) => {
       console.error(`[litestream] ${data.toString().trim()}`);
     });
 
-    this.process.on('error', (error) => {
+    child.on('error', (error) => {
       console.error('[litestream] Process error:', error);
+      // spawn failures (for example a missing binary) emit `error` without `exit`.
+      if (this.process === child) this.process = null;
+      if (!this.stopping) this.scheduleRestart();
     });
 
-    this.process.on('exit', (code, signal) => {
+    child.on('exit', (code, signal) => {
       console.log(`[litestream] Process exited with code ${code} and signal ${signal}`);
-      this.process = null;
+      if (this.process === child) this.process = null;
+      if (!this.stopping) this.scheduleRestart();
     });
+  }
+
+  private scheduleRestart(): void {
+    if (this.restartTimer) return;
+
+    if (Date.now() - this.startedAt >= STABLE_RUN_MS) this.restartAttempts = 0;
+    const delay = Math.min(RESTART_BASE_DELAY_MS * 2 ** this.restartAttempts, RESTART_MAX_DELAY_MS);
+    this.restartAttempts += 1;
+
+    console.error(
+      `[litestream] replication stopped unexpectedly, restarting in ${delay}ms (attempt ${this.restartAttempts})`
+    );
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null;
+      this.start().catch((error) => {
+        console.error(
+          `[litestream] restart failed: ${error instanceof Error ? error.message : String(error)}`
+        );
+        if (!this.stopping) this.scheduleRestart();
+      });
+    }, delay);
+    this.restartTimer.unref();
   }
 
   public async stop(): Promise<void> {
@@ -465,25 +530,33 @@ ${replicaLines.join('\n')}
       return;
     }
 
-    if (!this.process) {
+    this.stopping = true;
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+
+    const child = this.process;
+    if (!child) {
       console.log('[litestream] No process to stop');
       return;
     }
 
     console.log('[litestream] Stopping replication process');
 
-    this.process.kill('SIGTERM');
+    const exited = new Promise<void>((resolve) => {
+      if (child.exitCode !== null || child.signalCode !== null) resolve();
+      else child.once('exit', () => resolve());
+    });
 
-    await Promise.race([
-      new Promise<void>((resolve) => {
-        this.process?.on('exit', () => resolve());
-      }),
-      new Promise<void>((resolve) => setTimeout(resolve, 5000)),
-    ]);
+    child.kill('SIGTERM');
 
-    if (this.process && !this.process.killed) {
+    await Promise.race([exited, new Promise<void>((resolve) => setTimeout(resolve, 5000))]);
+
+    if (child.exitCode === null && child.signalCode === null) {
       console.log('[litestream] Force killing process');
-      this.process.kill('SIGKILL');
+      child.kill('SIGKILL');
+      await Promise.race([exited, new Promise<void>((resolve) => setTimeout(resolve, 2000))]);
     }
 
     this.process = null;

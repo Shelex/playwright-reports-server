@@ -275,7 +275,7 @@ export class AzureBlob implements Storage {
   async deleteResults(resultIDs: string[]): Promise<void> {
     const objects = resultIDs.map((id) => `${RESULTS_BUCKET}/${id}.zip`);
 
-    await withError(this.clear(...objects));
+    await this.clear(...objects);
   }
 
   async deleteReports(reports: ReportPath[]): Promise<string[]> {

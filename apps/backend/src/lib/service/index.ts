@@ -282,15 +282,22 @@ class Service {
       entries.push({ reportID: id, project: report.project, storagePath: report.storagePath });
     }
 
-    const { error } = await withError(storage.deleteReports(entries));
-
-    if (error) {
-      throw error;
-    }
-
+    // Rows go first: a crash or storage failure in between leaves orphaned
+    // files, which are harmless, while files removed ahead of their rows would
+    // leave reports that are listed but no longer open.
     reportDb.onDeleted(reportIDs);
     invalidateFailureClustersCache();
     invalidateAnalyticsCache();
+
+    const { error } = await withError(storage.deleteReports(entries));
+
+    if (error) {
+      console.error(
+        `[service] deleteReports - rows removed but storage deletion failed, files may be orphaned:`,
+        error
+      );
+      throw error;
+    }
   }
 
   public async getReportsProjects(): Promise<string[]> {
@@ -311,14 +318,17 @@ class Service {
       throw new Error(`deleteResults: invalid result id(s): ${invalid.join(', ')}`);
     }
 
+    resultDb.onDeleted(resultIDs);
+
     const { error } = await withError(storage.deleteResults(resultIDs));
 
     if (error) {
-      console.error(`[service] deleteResults - storage deletion failed:`, error);
+      console.error(
+        `[service] deleteResults - rows removed but storage deletion failed, files may be orphaned:`,
+        error
+      );
       throw error;
     }
-
-    resultDb.onDeleted(resultIDs);
   }
 
   public async getPresignedUrl(fileName: string): Promise<string> {

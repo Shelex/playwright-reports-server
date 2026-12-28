@@ -1,7 +1,8 @@
 import type { NotificationChannel, NotificationsConfig } from '@playwright-reports/shared';
 import { configCache } from '../cache/config.js';
 import { regressionsDb, reportDb } from '../db/index.js';
-import { dispatchOne, writeLog } from './dispatch-helpers.js';
+import { deliverLive } from './delivery.js';
+import { writeLog } from './dispatch-helpers.js';
 import { projectFilterMatches } from './filters.js';
 import type { DispatchResult } from './providers/types.js';
 import {
@@ -110,7 +111,7 @@ async function runChannelRules(
     });
     const allowlist = eventVariablesForCondition(rule.condition);
 
-    const result = await dispatchOne(channel, rule, context, allowlist);
+    const result = await deliverLive(channel, rule, context, allowlist);
     writeLog(channel, rule, result, 'live');
     results.push({ channelId: channel.id, ruleId: rule.id, result });
   }
