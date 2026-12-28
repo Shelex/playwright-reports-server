@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/co
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { registerWithInvite, signIn } from '@/lib/auth';
+import { useOAuthProviders } from '@/hooks/useOAuth';
+import { oauthStartUrl, registerWithInvite, signIn } from '@/lib/auth';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const { data: providers = [] } = useOAuthProviders();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -90,6 +92,41 @@ export default function RegisterPage() {
               </Button>
             </CardFooter>
           </form>
+          {providers.length > 0 && (
+            <CardContent className="space-y-3 pt-0">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-border/60" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">or</span>
+                </div>
+              </div>
+              {providers.map((p) => (
+                <Button
+                  key={p.id}
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  size="lg"
+                  disabled={!inviteCode.trim()}
+                  onClick={() => {
+                    window.location.href = oauthStartUrl(p.id, {
+                      inviteCode: inviteCode.trim(),
+                      callbackUrl: '/',
+                    });
+                  }}
+                >
+                  Continue with {p.label}
+                </Button>
+              ))}
+              {!inviteCode.trim() && (
+                <p className="text-xs text-muted-foreground">
+                  Enter your invite code before continuing with single sign-on.
+                </p>
+              )}
+            </CardContent>
+          )}
         </Card>
       </div>
     </div>

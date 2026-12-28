@@ -176,11 +176,11 @@ export default function SettingsPage() {
   });
   const navSections: Array<{ id: string; label: string }> = [
     ...visibleConfigNav,
-    ...(authEnabled && isAdmin
-      ? [
-          { id: 'users', label: 'Users' },
-          { id: 'invites', label: 'Invites' },
-        ]
+    ...(authEnabled && hasCapability(CAPABILITIES.manageUsers)
+      ? [{ id: 'users', label: 'Users' }]
+      : []),
+    ...(authEnabled && hasCapability(CAPABILITIES.manageInvites)
+      ? [{ id: 'invites', label: 'Invites' }]
       : []),
     ...(authEnabled && hasCapability(CAPABILITIES.apiKeysOwn)
       ? [{ id: 'apiKeys', label: 'API Keys' }]
@@ -191,7 +191,9 @@ export default function SettingsPage() {
     ...(authEnabled && hasCapability(CAPABILITIES.configServer)
       ? [{ id: 'access', label: 'Access Control' }]
       : []),
-    ...(authEnabled && isAdmin ? [{ id: 'audit', label: 'Audit Log' }] : []),
+    ...(authEnabled && hasCapability(CAPABILITIES.manageUsers)
+      ? [{ id: 'audit', label: 'Audit Log' }]
+      : []),
   ];
 
   return (
@@ -261,12 +263,12 @@ export default function SettingsPage() {
 
           <NotificationsConfiguration />
 
-          {authEnabled && isAdmin && (
+          {authEnabled && hasCapability(CAPABILITIES.manageUsers) && (
             <LazyVisible id="users" className="scroll-mt-20" minHeight={240}>
               <UsersManagement currentUserId={currentUserId} />
             </LazyVisible>
           )}
-          {authEnabled && isAdmin && (
+          {authEnabled && hasCapability(CAPABILITIES.manageInvites) && (
             <LazyVisible id="invites" className="scroll-mt-20" minHeight={240}>
               <InvitesManagement />
             </LazyVisible>
@@ -287,12 +289,13 @@ export default function SettingsPage() {
               isUpdating={isUpdating}
               tempConfig={tempConfig}
               onCancel={handleCancel}
-              onEdit={() => setEditingSection('access')}
+              onEdit={() => isAdmin && setEditingSection('access')}
               onSave={() => handleSave('access')}
               onUpdateTempConfig={updateTempConfig}
+              canEditAccess={isAdmin}
             />
           )}
-          {authEnabled && isAdmin && <AuditLogPanel />}
+          {authEnabled && hasCapability(CAPABILITIES.manageUsers) && <AuditLogPanel />}
         </div>
       </div>
 

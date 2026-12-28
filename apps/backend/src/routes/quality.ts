@@ -55,30 +55,20 @@ const TreeReplaceSchema = z.object({
   nodes: z.array(NodeInputSchema),
 });
 
-function handleAuth(request: FastifyRequest, reply: FastifyReply) {
-  return authorize(CAPABILITIES.view)(request, reply);
-}
-
-// Dashboard definitions are config - only admins may create/edit/delete/reorder.
-function handleAdmin(request: FastifyRequest, reply: FastifyReply) {
-  return authorize(CAPABILITIES.manageQualityDashboards)(request, reply);
-}
-
 export async function registerQualityRoutes(fastify: FastifyInstance) {
-  fastify.get('/api/quality/dashboards', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authResult = await handleAuth(request, reply);
-    if (authResult) return;
+  const viewGuard = { preHandler: authorize(CAPABILITIES.view) };
+  // Dashboard definitions are config - only admins may create/edit/delete/reorder.
+  const adminGuard = { preHandler: authorize(CAPABILITIES.manageQualityDashboards) };
 
+  fastify.get('/api/quality/dashboards', viewGuard, async (_request, reply: FastifyReply) => {
     const dashboards = qualityDashboardsDb.listDashboards();
     return reply.send({ success: true, data: dashboards });
   });
 
   fastify.get(
     '/api/quality/dashboards/:slug',
+    viewGuard,
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const authResult = await handleAuth(request, reply);
-      if (authResult) return;
-
       const { slug } = request.params as { slug: string };
       const config = qualityDashboardsService.getConfigBySlug(slug);
       if (!config) {
@@ -90,10 +80,8 @@ export async function registerQualityRoutes(fastify: FastifyInstance) {
 
   fastify.get(
     '/api/quality/dashboards/:slug/snapshot',
+    viewGuard,
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const authResult = await handleAuth(request, reply);
-      if (authResult) return;
-
       const { slug } = request.params as { slug: string };
       const snapshot = qualityDashboardsService.getSnapshotBySlug(slug);
       if (!snapshot) {
@@ -103,41 +91,40 @@ export async function registerQualityRoutes(fastify: FastifyInstance) {
     }
   );
 
-  fastify.post('/api/quality/dashboards', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authResult = await handleAdmin(request, reply);
-    if (authResult) return;
-
-    const parsed = DashboardCreateSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply
-        .status(400)
-        .send({ success: false, error: 'Invalid input', issues: parsed.error.issues });
-    }
-
-    try {
-      const created = qualityDashboardsDb.createDashboard(parsed.data);
-      return reply.send({ success: true, data: created });
-    } catch (err) {
-      if (err instanceof DashboardNameConflictError) {
-        return reply.status(409).send({ success: false, error: err.message });
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      if (message.includes('UNIQUE') && message.includes('slug')) {
+  fastify.post(
+    '/api/quality/dashboards',
+    adminGuard,
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const parsed = DashboardCreateSchema.safeParse(request.body);
+      if (!parsed.success) {
         return reply
-          .status(409)
-          .send({ success: false, error: 'A dashboard with that slug already exists' });
+          .status(400)
+          .send({ success: false, error: 'Invalid input', issues: parsed.error.issues });
       }
-      request.log.error({ err: message }, 'create dashboard failed');
-      return reply.status(500).send({ success: false, error: 'Failed to create dashboard' });
+
+      try {
+        const created = qualityDashboardsDb.createDashboard(parsed.data);
+        return reply.send({ success: true, data: created });
+      } catch (err) {
+        if (err instanceof DashboardNameConflictError) {
+          return reply.status(409).send({ success: false, error: err.message });
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes('UNIQUE') && message.includes('slug')) {
+          return reply
+            .status(409)
+            .send({ success: false, error: 'A dashboard with that slug already exists' });
+        }
+        request.log.error({ err: message }, 'create dashboard failed');
+        return reply.status(500).send({ success: false, error: 'Failed to create dashboard' });
+      }
     }
-  });
+  );
 
   fastify.patch(
     '/api/quality/dashboards/:id',
+    adminGuard,
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const authResult = await handleAdmin(request, reply);
-      if (authResult) return;
-
       const { id } = request.params as { id: string };
       const parsed = DashboardUpdateSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -170,10 +157,8 @@ export async function registerQualityRoutes(fastify: FastifyInstance) {
 
   fastify.delete(
     '/api/quality/dashboards/:id',
+    adminGuard,
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const authResult = await handleAdmin(request, reply);
-      if (authResult) return;
-
       const { id } = request.params as { id: string };
       const removed = qualityDashboardsDb.deleteDashboard(id);
       if (!removed) {
@@ -185,10 +170,8 @@ export async function registerQualityRoutes(fastify: FastifyInstance) {
 
   fastify.put(
     '/api/quality/dashboards/:id/tree',
+    adminGuard,
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const authResult = await handleAdmin(request, reply);
-      if (authResult) return;
-
       const { id } = request.params as { id: string };
       const parsed = TreeReplaceSchema.safeParse(request.body);
       if (!parsed.success) {
@@ -223,34 +206,29 @@ export async function registerQualityRoutes(fastify: FastifyInstance) {
     }
   );
 
-  fastify.get('/api/quality/projects', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authResult = await handleAuth(request, reply);
-    if (authResult) return;
-
+  fastify.get('/api/quality/projects', viewGuard, async (_request, reply: FastifyReply) => {
     const projects = qualityDashboardsDb.listAvailableProjects();
     return reply.send({ success: true, data: projects });
   });
 
-  fastify.get('/api/quality/home', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authResult = await handleAuth(request, reply);
-    if (authResult) return;
-
+  fastify.get('/api/quality/home', viewGuard, async (_request, reply: FastifyReply) => {
     const snapshots = qualityDashboardsService.getHomeSnapshots();
     return reply.send({ success: true, data: snapshots });
   });
 
-  fastify.put('/api/quality/home/order', async (request: FastifyRequest, reply: FastifyReply) => {
-    const authResult = await handleAdmin(request, reply);
-    if (authResult) return;
+  fastify.put(
+    '/api/quality/home/order',
+    adminGuard,
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const parsed = ReorderSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .status(400)
+          .send({ success: false, error: 'Invalid input', issues: parsed.error.issues });
+      }
 
-    const parsed = ReorderSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply
-        .status(400)
-        .send({ success: false, error: 'Invalid input', issues: parsed.error.issues });
+      const pinned = qualityDashboardsDb.reorderPinned(parsed.data.orderedIds);
+      return reply.send({ success: true, data: pinned });
     }
-
-    const pinned = qualityDashboardsDb.reorderPinned(parsed.data.orderedIds);
-    return reply.send({ success: true, data: pinned });
-  });
+  );
 }

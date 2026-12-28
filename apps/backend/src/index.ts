@@ -38,7 +38,8 @@ function resolveCorsOrigin(): false | string[] {
 async function start() {
   const fastify = Fastify({
     logger: logByEnv[env.isDev ? 'dev' : 'prod'],
-    bodyLimit: 4294967294, // ~4GB, effectively unlimited
+    bodyLimit: 10 * 1024 * 1024, // JSON bodies; multipart uploads use their own limits
+    trustProxy: env.TRUST_PROXY,
   });
 
   await fastify.register(fastifyCompress, { global: true, threshold: 1024 });

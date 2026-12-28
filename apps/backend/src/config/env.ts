@@ -34,6 +34,10 @@ export const env = cleanEnv(process.env, {
     desc: 'Set the Secure flag on auth cookies. Default true; set false only for LAN/HTTP deployments.',
     default: true,
   }),
+  TRUST_PROXY: bool({
+    desc: 'Honor X-Forwarded-For when the server sits behind a reverse proxy, so login rate limits are per client.',
+    default: false,
+  }),
   ROOT_USERNAME: str({
     desc: 'Emergency admin username (recovery only). Enables root login when set with ROOT_PASSWORD.',
     default: undefined,

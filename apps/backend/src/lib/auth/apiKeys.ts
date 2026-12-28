@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { KEY_SCOPES, type KeyCapability, type KeyScope } from '@playwright-reports/shared';
+import {
+  CAPABILITIES,
+  KEY_SCOPES,
+  type KeyCapability,
+  type KeyScope,
+  type Role,
+} from '@playwright-reports/shared';
 import { apiKeysDb, usersDb } from '../service/db/index.js';
+import { can } from './access.js';
 import { generateApiKey, hashToken } from './tokens.js';
 
 // Scope/capability axes live in the shared access module (single source of truth).
@@ -51,6 +58,7 @@ export interface ResolvedApiKey {
   scopes: AuthScope[];
   capability: AuthCapability;
   ownerUserId: string | null;
+  ownerRole: Role | null;
 }
 
 export function resolveApiKey(presented: string): ResolvedApiKey | null {
@@ -60,10 +68,16 @@ export function resolveApiKey(presented: string): ResolvedApiKey | null {
   const now = Date.now();
   if (row.expiresAt && now > Date.parse(row.expiresAt)) return null;
 
-  // Personal keys die with a disabled/deleted owner; service keys (null owner) don't.
+  // Personal keys die with a disabled/deleted owner, and stop working if the owner
+  // can no longer hold API keys (for example after a demotion to readonly).
+  let ownerRole: Role | null = null;
   if (row.ownerUserId) {
     const owner = usersDb.getUserById(row.ownerUserId);
     if (!owner || owner.disabled) return null;
+    const role: Role =
+      owner.role === 'admin' ? 'admin' : owner.role === 'member' ? 'member' : 'readonly';
+    if (!can(role, CAPABILITIES.apiKeysOwn)) return null;
+    ownerRole = role;
   }
 
   if (!row.lastUsedAt || now - Date.parse(row.lastUsedAt) > LAST_USED_THROTTLE_MS) {
@@ -75,6 +89,7 @@ export function resolveApiKey(presented: string): ResolvedApiKey | null {
     scopes: parseScopes(row.scopes),
     capability: row.capability,
     ownerUserId: row.ownerUserId,
+    ownerRole,
   };
 }
 

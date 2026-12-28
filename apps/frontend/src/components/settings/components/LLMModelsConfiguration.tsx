@@ -35,7 +35,14 @@ import {
 export default function LLMModelsConfiguration({
   featureEnabled,
   canEdit,
-}: Readonly<{ featureEnabled: boolean; canEdit: boolean }>) {
+  canTest,
+  canSaveServerConfig,
+}: Readonly<{
+  featureEnabled: boolean;
+  canEdit: boolean;
+  canTest: boolean;
+  canSaveServerConfig: boolean;
+}>) {
   const queryClient = useQueryClient();
   const { data: modelsData, isLoading } = useLlmModels();
   const models = modelsData ?? [];
@@ -283,7 +290,7 @@ export default function LLMModelsConfiguration({
         )}
       </div>
       <div className="space-y-4">
-        {canEdit && (
+        {canEdit && canSaveServerConfig && (
           <div
             className={`mb-4 flex items-start justify-between gap-4 rounded-md border bg-muted/30 p-3 ${featureEnabled ? '' : 'opacity-50'}`}
           >
@@ -326,6 +333,7 @@ export default function LLMModelsConfiguration({
                 onEdit={() => openEdit(m)}
                 onDelete={() => setDeleteTarget(m)}
                 canEdit={canEdit}
+                canTest={canTest}
                 group={groups.find((g) => g.id === m.concurrencyGroupId) ?? null}
               />
             ))}

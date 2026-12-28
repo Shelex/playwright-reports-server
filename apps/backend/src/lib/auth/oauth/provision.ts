@@ -51,16 +51,27 @@ export function findOrProvision(
     ) {
       return { ok: false, reason: 'email_domain_not_allowed' };
     }
-  } else if (mode === 'invite_only' && !inviteCode) {
-    return { ok: false, reason: 'no_invite' };
+  } else if (mode === 'invite_only') {
+    if (!inviteCode) return { ok: false, reason: 'no_invite' };
+    if (!invitesDb.isInviteValid(hashToken(inviteCode), new Date().toISOString())) {
+      return { ok: false, reason: 'invalid_invite' };
+    }
   }
 
   // Auto-link a verified email to an existing local account (now that the mode
-  // gate above has passed).
+  // gate above has passed, including a valid invite in invite-only mode).
   if (profile.emailVerified && profile.email) {
     const match = usersDb.getUserByEmail(profile.email);
     if (match) {
       if (match.disabled) return { ok: false, reason: 'account_disabled' };
+      if (mode === 'invite_only') {
+        if (
+          !inviteCode ||
+          !invitesDb.consumeInvite(hashToken(inviteCode), new Date().toISOString())
+        ) {
+          return { ok: false, reason: 'invalid_invite' };
+        }
+      }
       userIdentitiesDb.linkIdentity({
         id: randomUUID(),
         userId: match.id,

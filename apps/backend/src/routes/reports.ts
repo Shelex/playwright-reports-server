@@ -46,7 +46,7 @@ import { attachmentKindOf } from '../lib/storage/attachments.js';
 import { storage } from '../lib/storage/index.js';
 import { ValidationError, validateSchema } from '../lib/validation/index.js';
 import { withError } from '../lib/withError.js';
-import { authorize } from './auth.js';
+import { authorize, authorizeAny } from './auth.js';
 
 const COMPARE_KEYWORDS = new Set(['latest', 'prev', 'previous']);
 
@@ -750,7 +750,10 @@ export async function registerReportRoutes(fastify: FastifyInstance) {
   });
 
   await fastify.register(async (fastify) => {
-    fastify.addHook('preHandler', authorize(CAPABILITIES.contentReports));
+    fastify.addHook(
+      'preHandler',
+      authorizeAny(CAPABILITIES.contentReports, CAPABILITIES.contentUpload)
+    );
 
     fastify.post('/api/report/upload', async (request, reply) => {
       let metadata: Record<string, unknown> = {};

@@ -1,4 +1,5 @@
 import {
+  CAPABILITIES,
   type DateRange,
   RESERVED_REPORT_FIELDS,
   type ReadReportsHistory,
@@ -21,6 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useHasCapability } from '@/hooks/useHasCapability';
 import useQuery from '@/hooks/useQuery';
 import { useSyncSearchParams } from '@/hooks/useSyncSearchParams';
 import { defaultProjectName } from '@/lib/constants';
@@ -182,6 +184,7 @@ interface ReportRowProps {
   isSelected: boolean;
   onToggle: (reportId: string, checked: boolean) => void;
   onChanged: () => void;
+  canEditReports: boolean;
 }
 
 const ReportRow = memo(function ReportRow({
@@ -191,6 +194,7 @@ const ReportRow = memo(function ReportRow({
   isSelected,
   onToggle,
   onChanged,
+  canEditReports,
 }: ReportRowProps) {
   const handleCheck = useCallback(
     (checked: boolean | string) => onToggle(item.reportID, checked === true),
@@ -284,8 +288,8 @@ const ReportRow = memo(function ReportRow({
       <TableCell className="w-1/6 py-2">
         <div className="flex gap-2 justify-end">
           <ServedReportLink reportUrl={item.reportUrl} />
-          <EditReportButton report={item} onUpdated={onChanged} />
-          <DeleteReportButton reportId={item.reportID} onDeleted={onChanged} />
+          {canEditReports && <EditReportButton report={item} onUpdated={onChanged} />}
+          {canEditReports && <DeleteReportButton reportId={item.reportID} onDeleted={onChanged} />}
         </div>
       </TableCell>
     </TableRow>
@@ -305,6 +309,7 @@ export default function ReportsTable({
   onChange,
   actions,
 }: Readonly<ReportsTableProps>) {
+  const canEditReports = useHasCapability()(CAPABILITIES.contentReports);
   const reportListEndpoint = '/api/report/list';
   const [searchParams] = useSearchParams();
 
@@ -523,6 +528,7 @@ export default function ReportsTable({
                 isSelected={selectedIds.has(item.reportID)}
                 onToggle={handleSelectRow}
                 onChanged={onDeleted}
+                canEditReports={canEditReports}
               />
             ))}
             {(!reports || reports.length === 0) && (

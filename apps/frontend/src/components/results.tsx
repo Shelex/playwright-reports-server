@@ -1,5 +1,6 @@
-import { getUniqueProjectsList, type Result } from '@playwright-reports/shared';
+import { CAPABILITIES, getUniqueProjectsList, type Result } from '@playwright-reports/shared';
 import { useMemo, useState } from 'react';
+import { useHasCapability } from '@/hooks/useHasCapability';
 import DeleteResultsButton from './delete-results-button';
 import GenerateReportButton from './generate-report-button';
 import ResultsTable from './results-table';
@@ -11,6 +12,9 @@ interface ResultsProps {
 
 export default function Results({ onChange }: Readonly<ResultsProps>) {
   const [selectedResults, setSelectedResults] = useState<Result[]>([]);
+  const hasCapability = useHasCapability();
+  const canEditResults = hasCapability(CAPABILITIES.contentResults);
+  const canGenerateReports = hasCapability(CAPABILITIES.contentReports);
 
   const selectedResultIds = useMemo(
     () => selectedResults.map((r) => r.resultID),
@@ -31,17 +35,21 @@ export default function Results({ onChange }: Readonly<ResultsProps>) {
           Selected: {selectedResults.length}
         </span>
       )}
-      <GenerateReportButton
-        projects={projects}
-        results={selectedResults}
-        onGeneratedReport={onListUpdate}
-      />
-      <UploadResultsButton label="Upload" onUploadedResult={onListUpdate} />
-      <DeleteResultsButton
-        label="Delete"
-        resultIds={selectedResultIds}
-        onDeletedResult={onListUpdate}
-      />
+      {canGenerateReports && (
+        <GenerateReportButton
+          projects={projects}
+          results={selectedResults}
+          onGeneratedReport={onListUpdate}
+        />
+      )}
+      {canEditResults && <UploadResultsButton label="Upload" onUploadedResult={onListUpdate} />}
+      {canEditResults && (
+        <DeleteResultsButton
+          label="Delete"
+          resultIds={selectedResultIds}
+          onDeletedResult={onListUpdate}
+        />
+      )}
     </div>
   );
 

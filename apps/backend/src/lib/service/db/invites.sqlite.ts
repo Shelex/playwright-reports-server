@@ -25,6 +25,32 @@ export class InvitesDatabase {
     this.db.prepare(compiled.sql).run(...compiled.parameters);
   }
 
+  public isInviteValid(codeHash: string, nowIso: string): boolean {
+    const inv = this.getInviteByHash(codeHash);
+    return !(
+      !inv ||
+      inv.revokedAt ||
+      (inv.expiresAt && inv.expiresAt < nowIso) ||
+      (inv.maxUses != null && inv.useCount >= inv.maxUses)
+    );
+  }
+
+  public consumeInvite(codeHash: string, nowIso: string): boolean {
+    return tx(() => {
+      const inv = this.getInviteByHash(codeHash);
+      if (
+        !inv ||
+        inv.revokedAt ||
+        (inv.expiresAt && inv.expiresAt < nowIso) ||
+        (inv.maxUses != null && inv.useCount >= inv.maxUses)
+      ) {
+        return false;
+      }
+      runUpdate('invites', { useCount: inv.useCount + 1 }, inv.id);
+      return true;
+    });
+  }
+
   public getInviteByHash(codeHash: string): InviteRecord | undefined {
     const compiled = this.k
       .selectFrom('invites')

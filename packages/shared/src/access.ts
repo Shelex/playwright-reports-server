@@ -34,6 +34,7 @@ export const CAPABILITIES = {
   view: 'view',
   contentReports: 'content:reports',
   contentResults: 'content:results',
+  contentUpload: 'content:upload',
   contentTests: 'content:tests',
   contentLlm: 'content:llm',
   contentClusters: 'content:clusters',
@@ -63,6 +64,7 @@ export const ACCESS_MATRIX: Record<Capability, readonly Role[]> = {
   view: VIEWERS,
   'content:reports': ADMIN_OR_MEMBER,
   'content:results': ADMIN_OR_MEMBER,
+  'content:upload': ADMIN_OR_MEMBER,
   'content:tests': ADMIN_OR_MEMBER,
   'content:llm': ADMIN_OR_MEMBER,
   'content:clusters': ADMIN_OR_MEMBER,
@@ -140,10 +142,10 @@ export function scopeGrants(
   }
   if (scopes.includes(KEY_SCOPES.upload)) {
     // The reporter's workflow includes GET /api/tests?status=quarantined (view-gated).
+    // Upload keys may ingest results/reports; they cannot edit or delete existing content.
     out.add(CAPABILITIES.view);
     if (capability === KEY_CAPABILITIES.content) {
-      out.add(CAPABILITIES.contentReports);
-      out.add(CAPABILITIES.contentResults);
+      out.add(CAPABILITIES.contentUpload);
     }
   }
   if (scopes.includes(KEY_SCOPES.share)) {

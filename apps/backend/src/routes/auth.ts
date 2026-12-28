@@ -10,6 +10,7 @@ import {
   AUTH_ENABLED,
   type AuthRequest,
   authorize,
+  authorizeAny,
   clearSessionCookies,
   csrfValid,
   generateCsrfToken,
@@ -231,12 +232,17 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
 
   fastify.post('/api/auth/reset', async (request, reply) => {
     if (authDisabled(reply)) return;
+    if (rateLimited(reply, 'reset', request.ip || 'unknown')) return;
     const parsed = resetCompleteSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ success: false, error: 'Invalid payload' });
     const { token, password } = parsed.data;
 
-    const passwordHash = await hashPassword(password);
     const now = new Date().toISOString();
+    const pending = resetTokensDb.getValidResetToken(hashToken(token), now);
+    if (!pending) {
+      return reply.code(400).send({ success: false, error: 'Invalid or expired reset token' });
+    }
+    const passwordHash = await hashPassword(password);
     const userId = tx<string | null>(() => {
       const t = resetTokensDb.getValidResetToken(hashToken(token), now);
       if (!t) return null;
@@ -302,5 +308,5 @@ export async function registerAuthRoutes(fastify: FastifyInstance) {
   });
 }
 
-export { authorize, isAuthenticated };
+export { authorize, authorizeAny, isAuthenticated };
 export type { AuthRequest };

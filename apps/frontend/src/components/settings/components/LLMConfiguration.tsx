@@ -18,7 +18,10 @@ export default function LLMConfiguration() {
   const queryClient = useQueryClient();
   const { data: config } = useServerConfig();
   const { data: models } = useLlmModels();
-  const canConfigLlm = useHasCapability()(CAPABILITIES.configLlm);
+  const hasCapability = useHasCapability();
+  const canConfigLlm = hasCapability(CAPABILITIES.configLlm);
+  const canConfigServer = hasCapability(CAPABILITIES.configServer);
+  const canTestModels = hasCapability(CAPABILITIES.testLlmModel);
   const hasPrimary = (models ?? []).some((m) => m.isPrimary);
   const [featureEnabled, setFeatureEnabled] = useState(false);
 
@@ -46,7 +49,7 @@ export default function LLMConfiguration() {
           <Sparkles className="h-5 w-5 text-muted-foreground" />
           <h2 className="text-xl font-semibold">LLM Configuration</h2>
         </div>
-        {canConfigLlm && (
+        {canConfigLlm && canConfigServer && (
           <div className="flex flex-col items-start gap-1 sm:items-end">
             <div className="flex items-center gap-2">
               <Switch
@@ -68,7 +71,12 @@ export default function LLMConfiguration() {
         )}
       </CardHeader>
       <CardContent className="divide-y divide-border [&>section]:py-6 [&>section:first-child]:pt-0 [&>section:last-child]:pb-0">
-        <LLMModelsConfiguration featureEnabled={featureEnabled} canEdit={canConfigLlm} />
+        <LLMModelsConfiguration
+          featureEnabled={featureEnabled}
+          canEdit={canConfigLlm}
+          canTest={canTestModels}
+          canSaveServerConfig={canConfigServer}
+        />
         {canConfigLlm && (
           <>
             <LLMRoutingConfiguration featureEnabled={featureEnabled} />

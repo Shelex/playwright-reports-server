@@ -87,7 +87,8 @@ export async function registerApiKeysRoutes(fastify: FastifyInstance) {
         return reply.code(403).send({ error: 'Only admins can create share keys' });
       }
       const ownerUserId = service ? null : (request.auth?.userId ?? null);
-      // Preset → stored scopes. Share is view-only; the others are full-content.
+      // Preset → stored scopes. Share is view-only; reporter keys can upload;
+      // CLI keys with content capability keep the content rights of their owner.
       const scopes: KeyScope[] = isShare
         ? [KEY_SCOPES.share]
         : type === KEY_TYPES.reporter

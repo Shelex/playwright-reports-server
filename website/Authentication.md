@@ -86,6 +86,8 @@ Created in **Settings -> API Keys**. You see the actual key **once**, at creatio
 A few things worth knowing:
 
 - API keys are intentionally limited in what they have access to. No key can change settings, manage users, or directly call backend routes.
+- A **reporter** key can upload results and HTML reports (and read the quarantine list). It cannot edit or delete existing reports or results.
+- A personal key follows its owner's current role. Demoting or disabling the owner takes effect on the next request.
 - Members and admins can create their own api-keys; readonly users - not.
 - Admins see and can revoke *everyone's* keys (with the owner's name attached). Everyone else sees only their own keys.
 - **Service keys** are admin-only and have no owner, so they outlive whoever created them - use these for shared CI credentials. Personal keys are deleted with their owner.
