@@ -145,10 +145,9 @@ export async function registerConfigRoutes(fastify: FastifyInstance) {
 
     const isAuthed = isAuthenticated(request as AuthRequest);
 
-    reply.header(
-      'Cache-Control',
-      isAuthed ? 'private, no-store' : 'private, max-age=10, must-revalidate'
-    );
+    // The body depends on the session cookie, so no copy may be reused across a login.
+    reply.header('Cache-Control', 'private, no-store');
+    reply.header('Vary', 'Cookie');
 
     const publicConfig = {
       title: config.title,

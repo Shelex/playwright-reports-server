@@ -48,10 +48,23 @@ export default function SettingsPage() {
   const [showAddLinkModal, setShowAddLinkModal] = useState(false);
   const [pendingLinkIcons, setPendingLinkIcons] = useState<Record<string, File>>({});
 
-  const { data: serverConfig, refetch: refetchConfig } = useConfig();
+  const { data: serverConfig, refetch: refetchConfig, isFetching: isConfigFetching } = useConfig();
   const [isUpdating, setIsUpdating] = useState(false);
 
   const config = useMemo<ServerConfig>(() => serverConfig ?? {}, [serverConfig]);
+
+  // The anonymous response carries only branding. Signed-in settings need the
+  // full config, which adds `database`; until it arrives the forms stay hidden
+  // so a blank cleanup form can never be saved over the stored rules.
+  const needsFullConfig =
+    session.status === 'authenticated' || serverConfig?.authRequired === false;
+  const hasFullConfig = serverConfig?.database !== undefined;
+  const configOutdated =
+    needsFullConfig && serverConfig !== undefined && !hasFullConfig && session.status !== 'loading';
+
+  useEffect(() => {
+    if (configOutdated && !isConfigFetching) void refetchConfig();
+  }, [configOutdated, isConfigFetching, refetchConfig]);
 
   useEffect(() => {
     if (!serverConfig || editingSection !== 'none') return;
@@ -63,6 +76,10 @@ export default function SettingsPage() {
   }, [serverConfig, editingSection]);
 
   const handleSave = async (section: Exclude<EditableSettingsSection, 'none'>) => {
+    if (needsFullConfig && !hasFullConfig) {
+      toast.error('Settings are still loading. Try again in a moment.');
+      return;
+    }
     setIsUpdating(true);
 
     try {
@@ -90,6 +107,10 @@ export default function SettingsPage() {
         testManagement: 'Test Management',
         access: 'Access Control',
       };
+      // Saving test management settings recalculates every score before the
+      // server answers; the section stays in its saving state until the
+      // refreshed settings are loaded.
+      await refetchConfig();
       toast.success(`${sectionName[section]} configuration updated successfully`);
       setEditingSection('none');
       if (section === 'server') {
@@ -97,7 +118,6 @@ export default function SettingsPage() {
         setFaviconFile(null);
         setPendingLinkIcons({});
       }
-      refetchConfig();
     } catch (error) {
       toast.error(
         `Failed to update configuration: ${error instanceof Error ? error.message : 'Unknown error'}`
@@ -150,7 +170,7 @@ export default function SettingsPage() {
     setShowAddLinkModal(false);
   };
 
-  if (session.status === 'loading') {
+  if (session.status === 'loading' || (needsFullConfig && !hasFullConfig)) {
     return (
       <div className="flex justify-center items-center">
         <Spinner size="lg" />

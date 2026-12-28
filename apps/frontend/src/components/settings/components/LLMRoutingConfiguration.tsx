@@ -129,7 +129,7 @@ export default function LLMRoutingConfiguration({
   const mutation = useMutation('/api/config', {
     method: 'PATCH',
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SERVER_CONFIG_KEY] });
+      queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_KEY });
       setSavedRouting(routing);
       setSavedScreenshot(screenshot);
       toast.success('Routing configuration saved');

@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/co
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { refreshConfigAfterAuthChange } from '@/hooks/useConfig';
 import { useOAuthProviders } from '@/hooks/useOAuth';
 import { oauthStartUrl, registerWithInvite, signIn } from '@/lib/auth';
 
@@ -35,6 +36,7 @@ export default function RegisterPage() {
     const signedIn = await signIn(username, password);
     if (signedIn.ok) {
       await queryClient.invalidateQueries({ queryKey: ['auth-session'] });
+      await refreshConfigAfterAuthChange(queryClient);
       navigate('/', { replace: true });
     } else {
       navigate('/login', { replace: true });

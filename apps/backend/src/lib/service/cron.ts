@@ -28,6 +28,7 @@ import {
 } from './db/index.js';
 import { retentionCutoff, service } from './index.js';
 import { storageGuard } from './storageGuard.js';
+import { testManagementService } from './test-management/index.js';
 
 // Shared croner behavioural policy: `unref` so jobs never block process exit,
 // `protect` so an overrun is skipped rather than overlapped. Logging/naming stays
@@ -169,6 +170,16 @@ export class CronService {
         timeoutMs: CronService.NOTIFICATION_LOG_TIMEOUT_MS,
         task: () => Promise.resolve(this.clearStaleNotificationLog()),
         detail: ` cleanup (older than ${CronService.NOTIFICATION_LOG_RETENTION_DAYS}d)`,
+      },
+      {
+        // Scores only change when a test runs or settings are saved; runs that
+        // age out of the evaluation window would otherwise keep counting.
+        name: 'flakiness-window',
+        expression: CronService.FLAKINESS_WINDOW_SCHEDULE,
+        timeoutMs: CronService.FLAKINESS_WINDOW_TIMEOUT_MS,
+        task: async () => {
+          await testManagementService.recalculateAllFlakinessScores({ windowMoved: true });
+        },
       },
       {
         name: 'db-maintenance',
@@ -425,6 +436,7 @@ export class CronService {
   private static readonly NOTIFICATION_LOG_SCHEDULE = '30 3 * * *';
   private static readonly NOTIFICATION_LOG_RETENTION_DAYS = 7;
   private static readonly DB_MAINTENANCE_SCHEDULE = '45 3 * * *';
+  private static readonly FLAKINESS_WINDOW_SCHEDULE = '5 * * * *';
   private static readonly STORAGE_RECONCILE_SCHEDULE = '15 4 * * *';
   private static readonly AUTH_GC_SCHEDULE = '0 4 * * *';
   private static readonly AUTH_AUDIT_RETENTION_DAYS = 90;
@@ -433,6 +445,7 @@ export class CronService {
   private static readonly RESULT_CACHE_TIMEOUT_MS = 10 * 60 * 1000; // 10m, dir scan
   private static readonly NOTIFICATION_LOG_TIMEOUT_MS = 5 * 60 * 1000; // 5m, single DB delete
   private static readonly DB_MAINTENANCE_TIMEOUT_MS = 10 * 60 * 1000; // 10m, vacuum + checkpoint
+  private static readonly FLAKINESS_WINDOW_TIMEOUT_MS = 30 * 60 * 1000; // 30m, batched score updates
   private static readonly STORAGE_RECONCILE_TIMEOUT_MS = 30 * 60 * 1000; // 30m, N HEAD checks
   private static readonly STORAGE_GUARD_SCHEDULE = '*/30 * * * *';
   private static readonly STORAGE_GUARD_TIMEOUT_MS = 30 * 60 * 1000; // 30m, one report at a time
