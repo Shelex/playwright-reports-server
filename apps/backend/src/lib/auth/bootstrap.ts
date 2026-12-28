@@ -1,7 +1,7 @@
 import { OAUTH_PROVIDER_IDS } from '@playwright-reports/shared';
 import { env } from '../../config/env.js';
-import { apiKeysDb, ROOT_USER_ID, siteConfigDb, usersDb } from '../service/db/index.js';
-import { hashPassword } from './password.js';
+import { apiKeysDb, ROOT_USER_ID, sessionsDb, siteConfigDb, usersDb } from '../service/db/index.js';
+import { hashPassword, verifyPassword } from './password.js';
 import { AUTH_ENABLED } from './resolve.js';
 import { hashToken } from './tokens.js';
 
@@ -52,13 +52,21 @@ async function reconcileRootUser(): Promise<void> {
 
   const collision = usersDb.getUserByUsername(username);
   if (collision && collision.id !== ROOT_USER_ID) {
+    usersDb.deleteRootUser();
+    sessionsDb.deleteSessionsByUser(ROOT_USER_ID);
     console.error(
       `[auth] ROOT_USERNAME "${username}" collides with an existing user - break-glass login is DISABLED until resolved.`
     );
     return;
   }
 
+  const existing = usersDb.getUserById(ROOT_USER_ID);
+  const credentialsChanged =
+    !existing ||
+    existing.username !== username ||
+    !(await verifyPassword(password, existing.passwordHash));
   usersDb.upsertRootUser(username, await hashPassword(password));
+  if (credentialsChanged) sessionsDb.deleteSessionsByUser(ROOT_USER_ID);
   console.log('[auth] break-glass root account is active (ROOT_USERNAME/ROOT_PASSWORD set)');
 }
 

@@ -409,27 +409,28 @@ export default function GithubSyncConfiguration() {
                   <SyncHistory configId={cfg.id} />
                 </div>
                 <div className="flex gap-2 flex-wrap sm:flex-nowrap shrink-0">
-                  {cfg.status?.isRunning ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => stopRun(cfg)}
-                      disabled={busyId === cfg.id}
-                    >
-                      {busyId === cfg.id && <Spinner className="mr-2 h-4 w-4" />}
-                      Stop
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => runNow(cfg)}
-                      disabled={busyId === cfg.id}
-                    >
-                      {busyId === cfg.id && <Spinner className="mr-2 h-4 w-4" />}
-                      Run now
-                    </Button>
-                  )}
+                  {canRunSync &&
+                    (cfg.status?.isRunning ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => stopRun(cfg)}
+                        disabled={busyId === cfg.id}
+                      >
+                        {busyId === cfg.id && <Spinner className="mr-2 h-4 w-4" />}
+                        Stop
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => runNow(cfg)}
+                        disabled={busyId === cfg.id}
+                      >
+                        {busyId === cfg.id && <Spinner className="mr-2 h-4 w-4" />}
+                        Run now
+                      </Button>
+                    ))}
                   {canRunSync && !cfg.status?.isRunning && (
                     <Button
                       size="sm"

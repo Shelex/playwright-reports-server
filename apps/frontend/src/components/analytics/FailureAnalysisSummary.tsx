@@ -1,4 +1,8 @@
-import { formatDuration, type ProjectAnalysisStructured } from '@playwright-reports/shared';
+import {
+  CAPABILITIES,
+  formatDuration,
+  type ProjectAnalysisStructured,
+} from '@playwright-reports/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Brain, RefreshCw } from 'lucide-react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -11,6 +15,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfig } from '@/hooks/useConfig';
+import { useHasCapability } from '@/hooks/useHasCapability';
 import useMutation from '@/hooks/useMutation';
 import useQuery from '@/hooks/useQuery';
 import { useTimeUntil } from '@/hooks/useTimeUntil';
@@ -58,6 +63,7 @@ export function FailureAnalysisSummary({
   const queryClient = useQueryClient();
   const { data: config } = useConfig();
   const llmConfigured = !!config?.llm?.configured;
+  const canRunLlm = useHasCapability()(CAPABILITIES.contentLlm);
 
   const cacheParams = new URLSearchParams();
   if (project && project !== defaultProjectName) cacheParams.append('project', project);
@@ -166,7 +172,8 @@ export function FailureAnalysisSummary({
           </div>
           {hasOngoingAnalysis
             ? ongoingButton
-            : llmConfigured && (
+            : llmConfigured &&
+              canRunLlm && (
                 <Button
                   variant="outline"
                   size="sm"

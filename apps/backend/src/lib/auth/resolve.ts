@@ -21,6 +21,7 @@ export interface AuthIdentity {
   scopes: AuthScope[];
   capability: AuthCapability | null;
   sessionId: string | null;
+  ownerRole: Role | null; // live role of a personal key's owner; null for service keys
 }
 
 declare module 'fastify' {
@@ -38,6 +39,7 @@ const OPEN_IDENTITY: AuthIdentity = {
   scopes: ['upload', 'cli'],
   capability: 'content',
   sessionId: null,
+  ownerRole: null,
 };
 
 export function generateCsrfToken(): string {
@@ -60,6 +62,7 @@ export function resolveIdentity(request: FastifyRequest): AuthIdentity | null {
         scopes: [],
         capability: null,
         sessionId: session.id,
+        ownerRole: null,
       };
     }
   }
@@ -76,6 +79,7 @@ export function resolveIdentity(request: FastifyRequest): AuthIdentity | null {
         scopes: key.scopes,
         capability: key.capability,
         sessionId: null,
+        ownerRole: key.ownerRole,
       };
     }
   }
@@ -109,8 +113,28 @@ export function authorize(capability: Capability) {
 
     const allowed =
       identity.via === 'apikey'
-        ? keyCan(identity.scopes, identity.capability ?? 'read', capability)
+        ? keyCan(identity.scopes, identity.capability ?? 'read', capability) &&
+          (identity.ownerRole == null || can(identity.ownerRole, capability))
         : can(identity.role, capability);
+    if (!allowed) return reply.code(403).send({ error: 'Forbidden' });
+
+    if (!csrfValid(request)) return reply.code(403).send({ error: 'Invalid CSRF token' });
+    return undefined;
+  };
+}
+
+export function authorizeAny(...capabilities: Capability[]) {
+  return async (request: FastifyRequest, reply: FastifyReply): GuardResult => {
+    const identity = resolveIdentity(request);
+    if (!identity) return reply.code(401).send({ error: 'Unauthorized' });
+    request.auth = identity;
+
+    const allowed = capabilities.some((capability) =>
+      identity.via === 'apikey'
+        ? keyCan(identity.scopes, identity.capability ?? 'read', capability) &&
+          (identity.ownerRole == null || can(identity.ownerRole, capability))
+        : can(identity.role, capability)
+    );
     if (!allowed) return reply.code(403).send({ error: 'Forbidden' });
 
     if (!csrfValid(request)) return reply.code(403).send({ error: 'Invalid CSRF token' });

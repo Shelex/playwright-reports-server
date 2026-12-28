@@ -155,11 +155,18 @@ export async function registerServeRoutes(fastify: FastifyInstance) {
 
       const headers: Record<string, string> = {
         'Content-Type': contentType ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
       };
       if (isIndexHtml) {
         headers['Cache-Control'] = 'private, max-age=60, must-revalidate';
+        // Keep report scripts on this origin for traces and screenshots, but stop
+        // them from calling the app API with the viewer's session.
+        headers['Content-Security-Policy'] =
+          "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; frame-ancestors 'self'";
       } else {
-        headers['Cache-Control'] = 'public, max-age=86400, must-revalidate';
+        headers['Cache-Control'] = authRequired
+          ? 'private, max-age=86400, must-revalidate'
+          : 'public, max-age=86400, must-revalidate';
       }
 
       if (!isIndexHtml) {

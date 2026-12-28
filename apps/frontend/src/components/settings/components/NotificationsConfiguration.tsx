@@ -37,7 +37,9 @@ export default function NotificationsConfiguration() {
   const { data: siteConfig } = useConfig();
   const update = useUpdateNotificationsConfig();
   const config = data ?? EMPTY;
-  const canEdit = useHasCapability()(CAPABILITIES.configNotifications);
+  const hasCapability = useHasCapability();
+  const canEdit = hasCapability(CAPABILITIES.configNotifications);
+  const canTest = hasCapability(CAPABILITIES.testNotifications);
 
   const baseUrlMissing = !siteConfig?.serverBaseUrl?.trim();
 
@@ -193,6 +195,7 @@ export default function NotificationsConfiguration() {
                 key={channel.id}
                 channel={channel}
                 canEdit={canEdit}
+                canTest={canTest}
                 onToggle={(v) => toggleChannelEnabled(channel, v)}
                 onEdit={() => openEdit(channel)}
                 onDelete={() => setPendingDelete(channel)}
@@ -208,7 +211,7 @@ export default function NotificationsConfiguration() {
 
         {!isLoading && config.channels.length > 0 && (
           <div className="mt-6 border-t pt-4">
-            <DeliveryLogPanel channels={config.channels} />
+            <DeliveryLogPanel channels={config.channels} canDelete={canEdit} />
           </div>
         )}
       </CardContent>
@@ -262,6 +265,7 @@ export default function NotificationsConfiguration() {
 interface ChannelCardProps {
   channel: NotificationChannel;
   canEdit: boolean;
+  canTest: boolean;
   onToggle: (enabled: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -275,6 +279,7 @@ interface ChannelCardProps {
 function ChannelCard({
   channel,
   canEdit,
+  canTest,
   onToggle,
   onEdit,
   onDelete,
@@ -339,6 +344,7 @@ function ChannelCard({
               rule={rule}
               channelId={channel.id}
               canEdit={canEdit}
+              canTest={canTest}
               onEdit={() => onEditRule(rule)}
               onDelete={() => onDeleteRule(rule)}
               onToggle={(v) => onToggleRule(rule, v)}
@@ -361,6 +367,7 @@ interface RuleRowProps {
   rule: NotificationRule;
   channelId: string;
   canEdit: boolean;
+  canTest: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onToggle: (enabled: boolean) => void;
@@ -371,6 +378,7 @@ function RuleRow({
   rule,
   channelId,
   canEdit,
+  canTest,
   onEdit,
   onDelete,
   onToggle,
@@ -407,14 +415,16 @@ function RuleRow({
         <span className="truncate">{conditionLabel}</span>
         <span className="text-muted-foreground text-xs truncate">· {filterLabel}</span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowTest((v) => !v)}
-            aria-expanded={showTest}
-          >
-            Test
-          </Button>
+          {canTest && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowTest((v) => !v)}
+              aria-expanded={showTest}
+            >
+              Test
+            </Button>
+          )}
           {canEdit && (
             <>
               <Button variant="ghost" size="sm" onClick={onEdit} disabled={disabled}>
@@ -433,7 +443,7 @@ function RuleRow({
           )}
         </div>
       </div>
-      {showTest && <SendTestPanel channelId={channelId} draft={rule} />}
+      {canTest && showTest && <SendTestPanel channelId={channelId} draft={rule} />}
     </div>
   );
 }

@@ -37,11 +37,12 @@ import { withBase } from '@/lib/url';
 
 interface DeliveryLogPanelProps {
   channels: NotificationChannel[];
+  canDelete: boolean;
 }
 
 type StatusFilter = 'all' | 'success' | 'failed' | 'skipped';
 
-export function DeliveryLogPanel({ channels }: Readonly<DeliveryLogPanelProps>) {
+export function DeliveryLogPanel({ channels, canDelete }: Readonly<DeliveryLogPanelProps>) {
   const [collapsed, setCollapsed] = useState(true);
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -192,7 +193,7 @@ export function DeliveryLogPanel({ channels }: Readonly<DeliveryLogPanelProps>) 
 
       {!collapsed && (
         <>
-          {selected.size > 0 && (
+          {canDelete && selected.size > 0 && (
             <div className="flex items-center gap-2 rounded border bg-muted/30 px-3 py-1.5 text-xs">
               <span>{selected.size} selected</span>
               <Button
@@ -229,14 +230,16 @@ export function DeliveryLogPanel({ channels }: Readonly<DeliveryLogPanelProps>) 
             </p>
           ) : (
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 px-3 text-[11px] text-muted-foreground">
-                <Checkbox
-                  checked={allChecked ? true : someChecked ? 'indeterminate' : false}
-                  onCheckedChange={toggleAll}
-                  aria-label="Select all visible rows"
-                />
-                <span>Select all ({rows.length})</span>
-              </div>
+              {canDelete && (
+                <div className="flex items-center gap-2 px-3 text-[11px] text-muted-foreground">
+                  <Checkbox
+                    checked={allChecked ? true : someChecked ? 'indeterminate' : false}
+                    onCheckedChange={toggleAll}
+                    aria-label="Select all visible rows"
+                  />
+                  <span>Select all ({rows.length})</span>
+                </div>
+              )}
               {rows.map((row) => (
                 <LogRow
                   key={row.id}
@@ -246,6 +249,7 @@ export function DeliveryLogPanel({ channels }: Readonly<DeliveryLogPanelProps>) 
                   onToggle={() => toggleRow(row.id)}
                   onDelete={() => deleteSingle.mutate(row.id)}
                   deleting={deleteSingle.isPending && deleteSingle.variables === row.id}
+                  canDelete={canDelete}
                 />
               ))}
             </div>
@@ -306,9 +310,18 @@ interface LogRowProps {
   onToggle: () => void;
   onDelete: () => void;
   deleting: boolean;
+  canDelete: boolean;
 }
 
-function LogRow({ entry, channels, checked, onToggle, onDelete, deleting }: Readonly<LogRowProps>) {
+function LogRow({
+  entry,
+  channels,
+  checked,
+  onToggle,
+  onDelete,
+  deleting,
+  canDelete,
+}: Readonly<LogRowProps>) {
   const channelName = channels.find((c) => c.id === entry.channelId)?.name ?? entry.channelType;
   const ago = formatRelativeTime(entry.createdAt);
   const detail = entry.error || entry.skipReason || undefined;
@@ -320,7 +333,9 @@ function LogRow({ entry, channels, checked, onToggle, onDelete, deleting }: Read
       }`}
     >
       <div className="pt-0.5">
-        <Checkbox checked={checked} onCheckedChange={onToggle} aria-label="Select row" />
+        {canDelete ? (
+          <Checkbox checked={checked} onCheckedChange={onToggle} aria-label="Select row" />
+        ) : null}
       </div>
       <StatusIcon entry={entry} />
       <div className="min-w-0">
@@ -346,17 +361,21 @@ function LogRow({ entry, channels, checked, onToggle, onDelete, deleting }: Read
         {detail && <div className="mt-0.5 text-muted-foreground break-words">{detail}</div>}
       </div>
       <span className="text-muted-foreground whitespace-nowrap pt-0.5">{ago}</span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-6 w-6 p-0"
-        onClick={onDelete}
-        disabled={deleting}
-        aria-label="Delete entry"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </Button>
+      {canDelete ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 w-6 p-0"
+          onClick={onDelete}
+          disabled={deleting}
+          aria-label="Delete entry"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      ) : (
+        <span />
+      )}
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { InsufficientStorageError, storageGuard } from '../lib/service/storageGu
 import { DEFAULT_STREAM_CHUNK_SIZE } from '../lib/storage/constants.js';
 import { ValidationError, validateSchema } from '../lib/validation/index.js';
 import { withError } from '../lib/withError.js';
-import { authorize } from './auth.js';
+import { authorize, authorizeAny } from './auth.js';
 
 export async function registerResultRoutes(fastify: FastifyInstance) {
   await fastify.register(async (fastify) => {
@@ -120,7 +120,10 @@ export async function registerResultRoutes(fastify: FastifyInstance) {
   });
 
   await fastify.register(async (fastify) => {
-    fastify.addHook('preHandler', authorize(CAPABILITIES.contentResults));
+    fastify.addHook(
+      'preHandler',
+      authorizeAny(CAPABILITIES.contentResults, CAPABILITIES.contentUpload)
+    );
 
     fastify.put('/api/result/upload', async (request, reply) => {
       const resultID = randomUUID();

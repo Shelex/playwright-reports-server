@@ -1,4 +1,9 @@
-import type { DateRange, ReadResultsOutput, Result } from '@playwright-reports/shared';
+import {
+  CAPABILITIES,
+  type DateRange,
+  type ReadResultsOutput,
+  type Result,
+} from '@playwright-reports/shared';
 import { keepPreviousData } from '@tanstack/react-query';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -22,6 +27,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useHasCapability } from '@/hooks/useHasCapability';
 import useQuery from '@/hooks/useQuery';
 import { useSyncSearchParams } from '@/hooks/useSyncSearchParams';
 import { defaultProjectName } from '@/lib/constants';
@@ -70,6 +76,7 @@ interface ResultRowProps {
   isSelected: boolean;
   onToggle: (resultId: string, checked: boolean) => void;
   onDeleted: () => void;
+  canEditResults: boolean;
 }
 
 const ResultRow = memo(function ResultRow({
@@ -78,6 +85,7 @@ const ResultRow = memo(function ResultRow({
   isSelected,
   onToggle,
   onDeleted,
+  canEditResults,
 }: ResultRowProps) {
   const handleCheck = useCallback(
     (checked: boolean | string) => onToggle(item.resultID, checked === true),
@@ -139,7 +147,9 @@ const ResultRow = memo(function ResultRow({
       <TableCell className="w-1/12">{item.size}</TableCell>
       <TableCell className="w-1/12">
         <div className="flex justify-center">
-          <DeleteResultsButton resultIds={[item.resultID]} onDeletedResult={onDeleted} />
+          {canEditResults && (
+            <DeleteResultsButton resultIds={[item.resultID]} onDeletedResult={onDeleted} />
+          )}
         </div>
       </TableCell>
     </TableRow>
@@ -159,6 +169,7 @@ export default function ResultsTable({
   selected,
   actions,
 }: Readonly<ResultsTableProps>) {
+  const canEditResults = useHasCapability()(CAPABILITIES.contentResults);
   const resultListEndpoint = '/api/result/list';
   const [searchParams] = useSearchParams();
 
@@ -371,6 +382,7 @@ export default function ResultsTable({
                 isSelected={selectedIds.has(item.resultID)}
                 onToggle={handleSelectRow}
                 onDeleted={shouldRefetch}
+                canEditResults={canEditResults}
               />
             ))}
             {(!results || results.length === 0) && (

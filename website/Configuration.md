@@ -12,6 +12,7 @@ Every env var the server reads. None are required, so the defaults will get you 
 | `AUTH_SECRET` | Encrypts stored secrets (e.g. GitHub sync tokens). | dev fallback |
 | `UI_AUTH_EXPIRE_HOURS` | Idle session lifetime, in hours (sliding; capped at 30 days absolute) | `12` |
 | `COOKIE_SECURE` | `Secure` flag on auth cookies. Set `false` only for plain-HTTP/Localhost. | `true` |
+| `TRUST_PROXY` | Honor `X-Forwarded-For` when a reverse proxy sits in front of the server, so login rate limits are per client | `false` |
 | `ROOT_USERNAME` | Break-glass admin username (recovery only; needs `ROOT_PASSWORD`) | unset |
 | `ROOT_PASSWORD` | Break-glass admin password (recovery only; needs `ROOT_USERNAME`) | unset |
 | `DATA_STORAGE` | `fs` / `s3` / `azure`. See [Storage](./Storage). | `fs` |

@@ -31,6 +31,7 @@ const CAPABILITY_DESCRIPTIONS: Record<Capability, string> = {
   view: 'Read the dashboard, reports, analytics, and test data',
   'content:reports': 'Generate, edit, and delete reports',
   'content:results': 'Delete uploaded results',
+  'content:upload': 'Upload results and HTML reports',
   'content:tests': 'Edit test metadata, quarantine, and root-cause category',
   'content:llm': 'Run LLM analysis and manage models/groups',
   'content:clusters': 'Resolve and edit failure clusters',
@@ -59,6 +60,7 @@ interface AccessControlConfigurationProps {
   onSave: () => void;
   onCancel: () => void;
   onUpdateTempConfig: (updates: Partial<ServerConfig>) => void;
+  canEditAccess: boolean;
 }
 
 export default function AccessControlConfiguration({
@@ -69,6 +71,7 @@ export default function AccessControlConfiguration({
   onSave,
   onCancel,
   onUpdateTempConfig,
+  canEditAccess,
 }: Readonly<AccessControlConfigurationProps>) {
   const editing = editingSection === 'access';
   const effective = resolveAccessMatrix(tempConfig.accessMatrix);
@@ -90,7 +93,7 @@ export default function AccessControlConfiguration({
         title="Access Control"
         icon={ShieldCheck}
         isEditing={editing}
-        canEdit={editingSection === 'none'}
+        canEdit={canEditAccess && editingSection === 'none'}
         isUpdating={isUpdating}
         onEdit={onEdit}
         onSave={onSave}

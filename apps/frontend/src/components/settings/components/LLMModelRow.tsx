@@ -19,6 +19,7 @@ export function LLMModelRow({
   onEdit,
   onDelete,
   canEdit,
+  canTest,
   group,
 }: Readonly<{
   model: LlmModel;
@@ -26,6 +27,7 @@ export function LLMModelRow({
   total: number;
   busy: boolean;
   canEdit: boolean;
+  canTest: boolean;
   group: LlmConcurrencyGroup | null;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -133,10 +135,12 @@ export function LLMModelRow({
             <span className="text-xs text-muted-foreground">Enabled</span>
           </div>
         )}
-        <Button size="sm" variant="outline" onClick={onTest} disabled={busy}>
-          {busy && <Spinner className="mr-2 h-4 w-4" />}
-          Test
-        </Button>
+        {canTest && (
+          <Button size="sm" variant="outline" onClick={onTest} disabled={busy}>
+            {busy && <Spinner className="mr-2 h-4 w-4" />}
+            Test
+          </Button>
+        )}
         {canEdit && (
           <>
             {!m.isPrimary && (
