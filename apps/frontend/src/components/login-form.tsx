@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '../hooks/useAuth';
+import { refreshConfigAfterAuthChange } from '../hooks/useConfig';
 import { useOAuthProviders } from '../hooks/useOAuth';
 import { oauthStartUrl, resetPassword, setupAdmin, signIn } from '../lib/auth';
 
@@ -64,6 +65,7 @@ export default function LoginForm() {
 
   const afterAuth = async () => {
     await queryClient.invalidateQueries({ queryKey: ['auth-session'] });
+    await refreshConfigAfterAuthChange(queryClient);
     navigate(callbackUrl, { replace: true });
   };
 

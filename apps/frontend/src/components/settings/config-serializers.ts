@@ -3,7 +3,7 @@ import {
   CLEANUP_KINDS,
   CLEANUP_RULES,
   CLEANUP_SCHEDULE_KEYS,
-  STORAGE_GUARD_DEFAULT_MIN_FREE_PERCENT,
+  resolveStorageGuard,
 } from '@playwright-reports/shared';
 import type { EditableSettingsSection } from './types';
 
@@ -69,21 +69,30 @@ function serializeServer(
   }
 }
 
-function serializeCron(fd: FormData, temp: ServerConfig): void {
+// Only changed fields are sent: the backend clears whatever a cleanup field
+// carries, so a form that never loaded the stored rules must not send blanks.
+function serializeCron(fd: FormData, temp: ServerConfig, config: ServerConfig): void {
   const cron = temp.cron ?? {};
+  const savedCron = config.cron ?? {};
   for (const kind of CLEANUP_KINDS) {
     const key = CLEANUP_RULES[kind].daysKey;
-    fd.append(key, cron[key]?.toString() ?? '');
+    if (cron[key] !== savedCron[key]) {
+      fd.append(key, cron[key]?.toString() ?? '');
+    }
   }
   for (const key of CLEANUP_SCHEDULE_KEYS) {
-    fd.append(key, cron[key] ?? '');
+    if ((cron[key] ?? '') !== (savedCron[key] ?? '')) {
+      fd.append(key, cron[key] ?? '');
+    }
   }
-  const guard = temp.storageGuard;
-  fd.append('storageGuardEnabled', guard?.enabled === true ? 'true' : 'false');
-  fd.append(
-    'storageGuardMinFreePercent',
-    String(guard?.minFreePercent ?? STORAGE_GUARD_DEFAULT_MIN_FREE_PERCENT)
-  );
+  const guard = resolveStorageGuard(temp);
+  const savedGuard = resolveStorageGuard(config);
+  if (guard.enabled !== savedGuard.enabled) {
+    fd.append('storageGuardEnabled', guard.enabled ? 'true' : 'false');
+  }
+  if (guard.minFreePercent !== savedGuard.minFreePercent) {
+    fd.append('storageGuardMinFreePercent', String(guard.minFreePercent));
+  }
 }
 
 function serializeTestManagement(fd: FormData, temp: ServerConfig): void {
@@ -130,7 +139,7 @@ export function buildConfigFormData(
       serializeServer(fd, tempConfig, config, files);
       break;
     case 'cron':
-      serializeCron(fd, tempConfig);
+      serializeCron(fd, tempConfig, config);
       break;
     case 'testManagement':
       serializeTestManagement(fd, tempConfig);

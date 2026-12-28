@@ -80,6 +80,8 @@ export default function LLMModelsConfiguration({
   const invalidateModels = () => {
     queryClient.invalidateQueries({ queryKey: [LLM_MODELS_PATH] });
     queryClient.invalidateQueries({ queryKey: [LLM_GROUPS_PATH] });
+    // The primary model decides whether LLM analysis is configured.
+    queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_KEY });
   };
   const createModel = useMutation<LlmModel, Record<string, unknown>>(LLM_MODELS_PATH, {
     method: 'POST',
@@ -109,7 +111,7 @@ export default function LLMModelsConfiguration({
   const fallbackMut = useMutation('/api/config', {
     method: 'PATCH',
     silent: true,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [SERVER_CONFIG_KEY] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_KEY }),
   });
 
   const openCreate = () => {

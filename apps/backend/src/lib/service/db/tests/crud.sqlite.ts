@@ -301,6 +301,17 @@ export class TestCrudDatabase extends TestDbBase {
     return result.changes > 0;
   }
 
+  public clearQuarantineFixedAt(testId: string, fileId: string, project: string): void {
+    const compiled = this.k
+      .updateTable('tests')
+      .set({ quarantineFixedAt: null })
+      .where('testId', '=', testId)
+      .where('fileId', '=', fileId)
+      .where('project', '=', project)
+      .compile();
+    this.db.prepare(compiled.sql).run(...compiled.parameters);
+  }
+
   public getTestRuns(testId: string, fileId: string, project: string): TestRunRow[] {
     const compiled = this.k
       .selectFrom('test_runs as tr')

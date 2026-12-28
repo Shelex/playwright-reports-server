@@ -38,9 +38,12 @@ import {
 import { parseJsonColumn } from '../db/utils.js';
 import { service } from '../index.js';
 import { passRateFromCounts, passRateFromOutcomes } from '../pass-rate.js';
+import { decideAutoQuarantine } from './auto-quarantine.js';
 import { computeErrorSignature } from './error-signature.js';
 import { classifyFailure } from './failure-classifier.js';
 import { computeFlakinessFromOutcomes } from './flakiness.js';
+
+const FLAKINESS_RECALC_BATCH_SIZE = 200;
 
 function exponentialMovingAverageDuration(runs: TestRunRow[]): number {
   if (runs.length === 0) return 0;
@@ -367,11 +370,15 @@ export class TestManagementService {
 
           const quarantineThreshold =
             config.quarantineThresholdPercentage ?? FLAKINESS_THRESHOLDS.QUARANTINE_PERCENTAGE;
-          if (
-            config.autoQuarantineEnabled &&
-            !stayQuarantined &&
-            flakinessScore >= quarantineThreshold
-          ) {
+          const decision = decideAutoQuarantine({
+            autoQuarantineEnabled: Boolean(config.autoQuarantineEnabled) && !stayQuarantined,
+            quarantined: stayQuarantined,
+            quarantineFixedAt: state?.quarantineFixedAt,
+            score: flakinessScore,
+            threshold: quarantineThreshold,
+            trigger: 'run',
+          });
+          if (decision === 'quarantine') {
             console.log(
               `[testManagement] Auto-quarantining testId=${testId} due to flakinessScore=${flakinessScore.toFixed(1)}%`
             );
@@ -382,6 +389,9 @@ export class TestManagementService {
               true,
               `Auto-quarantined due to ${flakinessScore.toFixed(1)}% flakiness over threshold ${quarantineThreshold}%`
             );
+          } else if (decision === 'clear-fixed') {
+            // The score fell below the threshold, so the removal has served its purpose.
+            testDb.clearQuarantineFixedAt(testId, fileId, report.project);
           }
         }
       }
@@ -841,33 +851,64 @@ export class TestManagementService {
     testDb.deleteTestRuns(testId, fileId, project);
   }
 
-  async recalculateAllFlakinessScores(): Promise<number> {
+  /**
+   * Recomputes every test's score against the current window. Runs in batches
+   * that yield to the event loop, so requests keep being served meanwhile.
+   * With `windowMoved`, the auto-quarantine rules are applied to the fresh scores.
+   */
+  async recalculateAllFlakinessScores(opts?: { windowMoved?: boolean }): Promise<number> {
     this.invalidateConfigCache();
     const config = await this.getConfig();
     const tests = testDb.getAllTests();
+    const threshold =
+      config.quarantineThresholdPercentage ?? FLAKINESS_THRESHOLDS.QUARANTINE_PERCENTAGE;
     let updated = 0;
 
-    const transaction = () => {
-      for (const test of tests) {
-        const state = testDb.getTestState(test.testId, test.fileId, test.project);
-        if (!state) continue;
+    for (let start = 0; start < tests.length; start += FLAKINESS_RECALC_BATCH_SIZE) {
+      const batch = tests.slice(start, start + FLAKINESS_RECALC_BATCH_SIZE);
+      testDb.runTransaction(() => {
+        for (const test of batch) {
+          const state = testDb.getTestState(test.testId, test.fileId, test.project);
+          if (!state) continue;
 
-        const newScore = this.computeFlakiness(
-          test.testId,
-          test.fileId,
-          test.project,
-          state.flakinessResetAt,
-          config
-        );
+          const newScore = this.computeFlakiness(
+            test.testId,
+            test.fileId,
+            test.project,
+            state.flakinessResetAt,
+            config
+          );
 
-        if (state.flakinessScore !== newScore) {
-          testDb.setFlakinessScore(test.testId, test.fileId, test.project, newScore);
-          updated++;
+          if (state.flakinessScore !== newScore) {
+            testDb.setFlakinessScore(test.testId, test.fileId, test.project, newScore);
+            updated++;
+          }
+
+          if (!opts?.windowMoved) continue;
+          const decision = decideAutoQuarantine({
+            autoQuarantineEnabled: Boolean(config.autoQuarantineEnabled),
+            quarantined: state.quarantined === 1,
+            quarantineFixedAt: state.quarantineFixedAt,
+            score: newScore,
+            threshold,
+            trigger: 'window',
+          });
+          if (decision === 'quarantine') {
+            testDb.setQuarantineState(
+              test.testId,
+              test.fileId,
+              test.project,
+              true,
+              `Auto-quarantined due to ${newScore.toFixed(1)}% flakiness over threshold ${threshold}%`
+            );
+          } else if (decision === 'clear-fixed') {
+            testDb.clearQuarantineFixedAt(test.testId, test.fileId, test.project);
+          }
         }
-      }
-    };
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
 
-    testDb.runTransaction(transaction);
     console.log(`[testManagement] Recalculated flakiness scores: ${updated} test(s) updated`);
     return updated;
   }

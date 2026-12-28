@@ -28,7 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { siteConfig as defaultConfig } from '@/config/site';
 import { useAuth } from '@/hooks/useAuth';
-import { useConfig } from '@/hooks/useConfig';
+import { refreshConfigAfterAuthChange, useConfig } from '@/hooks/useConfig';
 import { useOAuthIdentities, useOAuthProviders, useUnlinkProvider } from '@/hooks/useOAuth';
 import { changePassword, oauthStartUrl, signOut } from '@/lib/auth';
 import { withBase } from '@/lib/url';
@@ -183,6 +183,7 @@ function AccountMenu() {
   const handleSignOut = async () => {
     await signOut();
     await queryClient.invalidateQueries({ queryKey: ['auth-session'] });
+    await refreshConfigAfterAuthChange(queryClient);
     navigate('/login', { replace: true });
   };
 

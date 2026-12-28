@@ -1,9 +1,12 @@
 import type { ServerConfig } from '@playwright-reports/shared';
 
-import useQuery from './useQuery';
+import { CONFIG_QUERY_KEY, useConfig } from './useConfig';
 
-export const SERVER_CONFIG_KEY = '/api/config';
+// Same cache entry as `useConfig`: both read `GET /api/config`, so one
+// invalidation refreshes every settings view.
+export const SERVER_CONFIG_KEY = CONFIG_QUERY_KEY;
 
 export function useServerConfig() {
-  return useQuery<ServerConfig>(SERVER_CONFIG_KEY, { staleTime: 10_000 });
+  const query = useConfig();
+  return { ...query, data: query.data as ServerConfig | undefined };
 }

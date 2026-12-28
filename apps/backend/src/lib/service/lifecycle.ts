@@ -18,6 +18,7 @@ import { migrateToLatest } from './db/migrations/index.js';
 import { litestreamService } from './litestream.js';
 import { notificationScheduler } from './notifications/scheduler.js';
 import { type RecoveredTraces, recoverFromFullDisk, storageGuard } from './storageGuard.js';
+import { testManagementService } from './test-management/index.js';
 
 const createdLifecycle = Symbol.for('playwright.reports.lifecycle');
 const instance = globalThis as typeof globalThis & {
@@ -138,6 +139,14 @@ export class Lifecycle {
       if (!cronService.initialized) {
         await cronService.init();
         console.log('[lifecycle] Cron service initialized successfully');
+      }
+
+      // The window kept moving while the server was down.
+      const { error: flakinessError } = await withError(
+        testManagementService.recalculateAllFlakinessScores({ windowMoved: true })
+      );
+      if (flakinessError) {
+        console.error(`[lifecycle] flakiness refresh failed: ${flakinessError.message}`);
       }
 
       const reapedSyncRuns = githubSyncDb.failStaleRunning('process restarted');

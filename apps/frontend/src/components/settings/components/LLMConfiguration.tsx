@@ -31,7 +31,7 @@ export default function LLMConfiguration() {
 
   const mutation = useMutation('/api/config', {
     method: 'PATCH',
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [SERVER_CONFIG_KEY] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_KEY }),
   });
 
   const toggleFeature = (next: boolean) => {

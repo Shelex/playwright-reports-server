@@ -93,7 +93,7 @@ export default function LLMPromptsSection() {
   const mutation = useMutation('/api/config', {
     method: 'PATCH',
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [SERVER_CONFIG_KEY] });
+      queryClient.invalidateQueries({ queryKey: SERVER_CONFIG_KEY });
       toast.success('Prompts saved');
       setSaved(state);
     },
