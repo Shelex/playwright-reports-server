@@ -83,7 +83,8 @@ export function ScheduleFields({
             className="font-mono"
           />
           <p className="text-xs text-muted-foreground">
-            Five space-separated fields. Server timezone.
+            Five space-separated fields with in-range values. Server timezone. Invalid expressions
+            are rejected on save.
           </p>
         </div>
       )}

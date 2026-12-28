@@ -49,14 +49,26 @@ export async function sendWebhook(input: DispatchInput): Promise<DispatchResult>
   const cfg = channel.config as WebhookChannelConfig;
   const body = rendered.output;
   return postWithRetry(channel.id, (signal) => {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...cfg.headers,
-    };
+    const headers = mergeWebhookHeaders(cfg.headers);
     if (cfg.secretHmacKey) {
       const hex = createHmac('sha256', cfg.secretHmacKey).update(body, 'utf8').digest('hex');
       headers['X-PWRS-Signature'] = `sha256=${hex}`;
     }
     return fetch(cfg.url, { method: 'POST', headers, body, signal });
   });
+}
+
+export function mergeWebhookHeaders(
+  custom: Record<string, string> | undefined
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+  };
+  if (!custom) return headers;
+  for (const [name, value] of Object.entries(custom)) {
+    const existing = Object.keys(headers).find((key) => key.toLowerCase() === name.toLowerCase());
+    if (existing) delete headers[existing];
+    headers[name] = value;
+  }
+  return headers;
 }

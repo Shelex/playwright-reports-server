@@ -31,7 +31,7 @@ import {
   storage,
 } from '../storage/index.js';
 import { getPresignedUploadUrl, uploadResult } from '../storage/resultUpload.js';
-import type { Report, ReportHistory } from '../storage/types.js';
+import type { ReportHistory } from '../storage/types.js';
 import { measureVolume } from '../storage/volume.js';
 import { processWithConcurrency } from '../utils/semaphore.js';
 import { withError } from '../withError.js';
@@ -82,9 +82,40 @@ export function setFailureCategory(
   return changed;
 }
 
+async function dispatchNotificationsForReport(report: ReportHistory): Promise<void> {
+  try {
+    const cfg = await service.getConfig();
+    await dispatchReportUploaded(report, cfg.notifications);
+  } catch (err) {
+    console.error(
+      `[service] notification dispatch failed for report ${report.reportID}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  }
+}
+
+function notifyReportStored(report: ReportHistory): void {
+  dispatchNotificationsForReport(report).catch((err) => {
+    console.error(
+      `[service] notification dispatch crashed for report ${report.reportID}: ${
+        err instanceof Error ? err.message : String(err)
+      }`
+    );
+  });
+  // Failure clusters are derived from test_runs across the window - a new
+  // report can add tests, change occurrence counts, and form new clusters,
+  // so drop the cache rather than wait for the 60s TTL.
+  invalidateFailureClustersCache();
+  invalidateAnalyticsCache();
+}
+
 export async function processReportOrRollback(report: ReportHistory): Promise<void> {
   const { error } = await withError(testManagementService.processReport(report));
-  if (!error) return;
+  if (!error) {
+    notifyReportStored(report);
+    return;
+  }
 
   console.error(
     `[service] processReport failed for ${report.reportID}, rolling back: ${error.message}`
@@ -236,20 +267,6 @@ class Service {
     }
 
     await processReportOrRollback(report);
-
-    this.dispatchNotificationsForReport(report).catch((err) => {
-      console.error(
-        `[service] notification dispatch crashed for report ${report.reportID}: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    });
-
-    // Failure clusters are derived from test_runs across the window - a new
-    // report can add tests, change occurrence counts, and form new clusters,
-    // so drop the cache rather than wait for the 60s TTL.
-    invalidateFailureClustersCache();
-    invalidateAnalyticsCache();
 
     const { error: cleanupErr } = await withError(storage.cleanupGeneratedReport(reportId));
     if (cleanupErr) {
@@ -668,19 +685,6 @@ class Service {
     const result = siteConfigDb.set(config);
     configCache.onChanged(result);
     return result;
-  }
-
-  private async dispatchNotificationsForReport(report: Report): Promise<void> {
-    try {
-      const cfg = await this.getConfig();
-      await dispatchReportUploaded(report, cfg.notifications);
-    } catch (err) {
-      console.error(
-        `[service] notification dispatch failed for report ${report.reportID}: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    }
   }
 }
 

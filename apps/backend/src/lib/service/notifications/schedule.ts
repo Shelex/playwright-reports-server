@@ -106,7 +106,10 @@ export async function buildSummaryForProject(args: {
   const toISO = new Date(window.end).toISOString();
 
   const all = reportsInWindow(window, cache);
-  const inScope = all.filter((r) => r.project === project);
+  const inScope =
+    project === 'all'
+      ? all.filter((r) => projectFilterMatches(rule.projectFilter, r.project))
+      : all.filter((r) => r.project === project);
 
   const totals = aggregateStats(inScope);
   const passRate = totals.passRate;
@@ -125,7 +128,7 @@ export async function buildSummaryForProject(args: {
     all.filter((r) => projectFilterMatches(rule.projectFilter, r.project)).map((r) => r.project)
   ).size;
 
-  const seed = reportDb.getNewestReportBefore(project, fromISO);
+  const seed = project === 'all' ? undefined : reportDb.getNewestReportBefore(project, fromISO);
   const { regressions, recoveries } = countReportTransitions(inScope, seed);
 
   const warningThreshold =

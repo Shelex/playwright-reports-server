@@ -107,28 +107,53 @@ function PreviewBlock({ block, sample, allowlist }: Readonly<PreviewBlockProps>)
     url: renderText(b.url),
   }));
   const error = buttons.find((b) => b.label.error || b.url.error);
+  const deliverable = buttons.filter(
+    (btn) =>
+      btn.label.output.trim() &&
+      btn.url.output.trim() &&
+      !/\{\{/.test(btn.url.output) &&
+      isAbsoluteHttpUrl(btn.url.output)
+  );
+  const dropped = buttons.length - deliverable.length;
 
   return (
     <PreviewLine
       error={error?.label.error ?? error?.url.error}
       content={
-        <div className="flex gap-2 flex-wrap">
-          {buttons.map((btn, i) => (
-            <button
-              key={`${btn.url.output}::${i}`}
-              type="button"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded border bg-background hover:bg-accent text-sm"
-              title={btn.url.output}
-              onClick={(e) => e.preventDefault()}
-            >
-              {btn.label.output}
-              <ExternalLink className="h-3 w-3 text-muted-foreground" />
-            </button>
-          ))}
+        <div className="space-y-2">
+          <div className="flex gap-2 flex-wrap">
+            {deliverable.map((btn, i) => (
+              <button
+                key={`${btn.url.output}::${i}`}
+                type="button"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded border bg-background hover:bg-accent text-sm"
+                title={btn.url.output}
+                onClick={(e) => e.preventDefault()}
+              >
+                {btn.label.output}
+                <ExternalLink className="h-3 w-3 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+          {dropped > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {dropped === 1 ? 'One button is' : `${dropped} buttons are`} omitted because the URL
+              is missing, relative, or uses a variable this condition cannot fill.
+            </p>
+          )}
         </div>
       }
     />
   );
+}
+
+function isAbsoluteHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function PreviewLine({ content, error }: Readonly<{ content: React.ReactNode; error?: string }>) {

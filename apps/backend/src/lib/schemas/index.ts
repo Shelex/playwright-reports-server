@@ -7,10 +7,21 @@ import {
   SECRET_MASK,
   STORAGE_GUARD_MIN_FREE_PERCENT,
 } from '@playwright-reports/shared';
+import { Cron } from 'croner';
 import { z } from 'zod';
 
 function notMaskGarbage(s: string): boolean {
   return !s.includes(SECRET_MASK) || isOpaqueMaskSentinel(s);
+}
+
+function isValidCronExpression(expression: string): boolean {
+  try {
+    const probe = new Cron(expression, { paused: true });
+    probe.stop();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const UUIDSchema = z.uuid();
@@ -349,6 +360,8 @@ const EventRuleSchema = z.object({
     'pass_rate_below_100',
     'recovered_to_clean',
     'recovered_no_hard_failures',
+    'new_regressions',
+    'resolved_regressions',
   ]),
   projectFilter: ProjectFilterSchema,
   template: ChannelTemplateSchema.optional(),
@@ -364,6 +377,9 @@ const ScheduleCadenceSchema = z.union([
       .max(100)
       .refine((s) => /^[\d*/,\- ]+$/.test(s) && s.trim().split(/\s+/).length === 5, {
         message: 'Cron must be 5 space-separated fields',
+      })
+      .refine(isValidCronExpression, {
+        message: 'Cron expression is invalid or has out-of-range values',
       }),
   }),
 ]);
@@ -407,9 +423,11 @@ const WebhookChannelConfigSchema = z.object({
     .optional(),
   secretHmacKey: z
     .string()
-    .min(8)
     .max(512)
-    .refine(notMaskGarbage, 'HMAC key cannot contain the mask sentinel')
+    .refine(
+      (s) => isOpaqueMaskSentinel(s) || (s.length >= 8 && notMaskGarbage(s)),
+      'HMAC key must be at least 8 characters'
+    )
     .optional(),
 });
 
