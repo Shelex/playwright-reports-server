@@ -356,6 +356,12 @@ export interface ReportTestFailure {
       displayNumber: number | null;
       title: string | null;
     } | null;
+    tracesOccurrence?: {
+      reportId: string;
+      createdAt: string;
+      displayNumber: number | null;
+      title: string | null;
+    } | null;
     distinctErrors: number;
     totalFailures: number;
     previousFailure: { at: string; sameError: boolean | null } | null;

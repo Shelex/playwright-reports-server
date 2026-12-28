@@ -57,6 +57,8 @@ export async function registerTestsRoutes(fastify: FastifyInstance) {
           regressedSince: query.regressedSince || undefined,
           resolvedSince: query.resolvedSince || undefined,
           slim: slimRaw === '1',
+          failedOnly: query.failedOnly === 'true' || query.failedOnly === '1',
+          strict: query.strict === 'true' || query.strict === '1',
         };
 
         const { data, total, reportRefs } = await testManagementService.getTests(project, options);
@@ -311,7 +313,7 @@ export async function registerTestsRoutes(fastify: FastifyInstance) {
       '/api/test/:testId/detail',
       async (request: FastifyRequest, reply: FastifyReply) => {
         const { testId } = request.params as { testId: string };
-        const { project } = request.query as { project?: string };
+        const { project, strict } = request.query as { project?: string; strict?: string };
 
         const lane = testDb.findByTestId(testId, project);
         if (!lane) {
@@ -319,7 +321,12 @@ export async function registerTestsRoutes(fastify: FastifyInstance) {
         }
 
         const { result: detail, error } = await withError(
-          testManagementService.getTestDetail(lane.testId, lane.fileId, lane.project)
+          testManagementService.getTestDetail(
+            lane.testId,
+            lane.fileId,
+            lane.project,
+            strict === 'true' || strict === '1'
+          )
         );
 
         if (error) {

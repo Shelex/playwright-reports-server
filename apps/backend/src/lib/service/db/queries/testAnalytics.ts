@@ -6,6 +6,7 @@
 //   - UNION ALL VALUES tuple lists for lane lookup
 import type Database from 'better-sqlite3';
 import { FAILED_OUTCOMES } from '../../../failure-clustering/types.js';
+import { passedOutcomeSql } from '../../pass-rate.js';
 import { dailyTotalsDb } from '../dailyTotals.sqlite.js';
 import type {
   DerivedPageRow,
@@ -34,6 +35,8 @@ export interface DerivedPageOptions {
   regressedOnly?: boolean;
   regressedSince?: string;
   resolvedSince?: string;
+  failedOnly?: boolean;
+  strict?: boolean;
 }
 
 function escapeLikeTerm(term: string): string {
@@ -81,9 +84,10 @@ export function getDerivedPage(
     // reuses (window_w / cat_w) can't desync: each CTE appends exactly
     // the params for the `?` placeholders it just emitted.
     const windowFilter = (
-      failureCategory?: string
+      failureCategory?: string,
+      includeSkipped = false
     ): { sql: string; params: Array<string | number> } => {
-      const conds = ["outcome != 'skipped'"];
+      const conds = includeSkipped ? ['1=1'] : ["outcome != 'skipped'"];
       const params: Array<string | number> = [];
       if (scoped) {
         conds.push('project = ?');
@@ -104,14 +108,15 @@ export function getDerivedPage(
       return { sql: conds.join(' AND '), params };
     };
 
-    const windowAggregateFilter = windowFilter();
+    const windowAggregateFilter = windowFilter(undefined, true);
+    const passedSql = passedOutcomeSql(options.strict === true);
     ctes.push(`window_w AS (
       SELECT testId, fileId, project,
              COUNT(*) AS totalRuns,
              MAX(createdAt) AS lastRunAt,
-             CAST(SUM(CASE WHEN outcome IN ('expected', 'passed') THEN 1 ELSE 0 END) AS REAL)
-               / NULLIF(COUNT(*), 0) AS recentPassRate,
-             AVG(CASE WHEN duration >= 0 THEN duration END) AS avgDuration
+             CAST(SUM(CASE WHEN ${passedSql} THEN 1 ELSE 0 END) AS REAL)
+               / NULLIF(SUM(CASE WHEN outcome != 'skipped' THEN 1 ELSE 0 END), 0) AS recentPassRate,
+             AVG(CASE WHEN outcome != 'skipped' AND duration >= 0 THEN duration END) AS avgDuration
       FROM test_runs WHERE ${windowAggregateFilter.sql}
       GROUP BY testId, fileId, project
     )`);
@@ -129,9 +134,19 @@ export function getDerivedPage(
 
   const totalRunsExpr = windowed ? 'COALESCE(window_w.totalRuns, 0)' : 'COALESCE(t.totalRuns, 0)';
   const lastRunAtExpr = windowed ? 'window_w.lastRunAt' : 't.latestRunAt';
+  const passedSqlAllTime = passedOutcomeSql(options.strict === true);
   const passRateExpr = windowed
     ? 'COALESCE(window_w.recentPassRate, 1.0)'
-    : 'COALESCE(t.recentPassRate, 1.0)';
+    : `COALESCE((
+        SELECT CAST(SUM(CASE WHEN ${passedSqlAllTime} THEN 1 ELSE 0 END) AS REAL)
+          / NULLIF(SUM(CASE WHEN outcome != 'skipped' THEN 1 ELSE 0 END), 0)
+        FROM (
+          SELECT outcome FROM test_runs
+          WHERE testId = t.testId AND fileId = t.fileId AND project = t.project
+          ORDER BY createdAt DESC
+          LIMIT 50
+        )
+      ), 1.0)`;
   const avgDurationExpr = windowed ? 'window_w.avgDuration' : 't.avgDuration';
 
   const whereConds: string[] = [];
@@ -174,9 +189,30 @@ export function getDerivedPage(
         '(t.testId, t.fileId, t.project) IN (SELECT testId, fileId, project FROM cat_w)'
       );
     } else {
-      whereConds.push('t.latestFailureCategory = ?');
+      whereConds.push(`EXISTS (
+        SELECT 1 FROM test_runs tr
+        WHERE tr.testId = t.testId AND tr.fileId = t.fileId AND tr.project = t.project
+          AND tr.failure_category = ?
+      )`);
       whereParams.push(options.failureCategory);
     }
+  }
+  if (options.failedOnly) {
+    const failedConds = [
+      'tr.testId = t.testId',
+      'tr.fileId = t.fileId',
+      'tr.project = t.project',
+      "tr.outcome IN ('unexpected', 'failed', 'flaky', 'timedOut')",
+    ];
+    if (options.from) {
+      failedConds.push('tr.createdAt >= ?');
+      whereParams.push(options.from);
+    }
+    if (options.to) {
+      failedConds.push('tr.createdAt < ?');
+      whereParams.push(options.to);
+    }
+    whereConds.push(`EXISTS (SELECT 1 FROM test_runs tr WHERE ${failedConds.join(' AND ')})`);
   }
   if (options.search) {
     const term = options.search.trim();
@@ -353,22 +389,37 @@ export function getRunsForLanes(
 export function getTestsSummary(
   db: Database.Database,
   project: string | undefined,
-  warningThreshold: number
+  warningThreshold: number,
+  failedOnly = false
 ): { total: number; flakyTests: TestWithQuarantineInfoRow[] } {
   const scoped = !!project && project !== 'all';
   const projectClause = scoped ? 'WHERE project = ?' : '';
   const projectClauseAnd = scoped ? 'AND project = ?' : '';
+  const failedExists = failedOnly
+    ? `${scoped ? 'AND' : 'WHERE'} EXISTS (
+         SELECT 1 FROM test_runs tr
+         WHERE tr.testId = tests.testId AND tr.fileId = tests.fileId AND tr.project = tests.project
+           AND tr.outcome IN ('unexpected', 'failed', 'flaky', 'timedOut')
+       )`
+    : '';
 
   const totalRow = db
-    .prepare(`SELECT COUNT(DISTINCT testId) AS total FROM tests ${projectClause}`)
+    .prepare(`SELECT COUNT(DISTINCT testId) AS total FROM tests ${projectClause} ${failedExists}`)
     .get(...(scoped ? [project] : [])) as { total: number };
 
+  const flakyFailed = failedOnly
+    ? `AND EXISTS (
+         SELECT 1 FROM test_runs tr
+         WHERE tr.testId = tests.testId AND tr.fileId = tests.fileId AND tr.project = tests.project
+           AND tr.outcome IN ('unexpected', 'failed', 'flaky', 'timedOut')
+       )`
+    : '';
   const flakyRows = db
     .prepare(
       `SELECT testId, fileId, filePath, project, title, createdAt,
               flakinessScore, quarantined
        FROM tests
-       WHERE flakinessScore IS NOT NULL AND flakinessScore >= ? ${projectClauseAnd}`
+       WHERE flakinessScore IS NOT NULL AND flakinessScore >= ? ${projectClauseAnd} ${flakyFailed}`
     )
     .all(...(scoped ? [warningThreshold, project] : [warningThreshold])) as Array<
     Test & { flakinessScore: number; quarantined: number }
@@ -410,9 +461,19 @@ export function getFlakySummaryInWindow(
   project: string | undefined,
   from: string,
   to: string,
-  warningThreshold: number
+  warningThreshold: number,
+  failedOnly = false
 ): { total: number; flakyCount: number } {
   const scoped = project && project !== 'all';
+  const failedClause = failedOnly
+    ? `AND EXISTS (
+         SELECT 1 FROM test_runs fr
+         WHERE fr.testId = t.testId AND fr.fileId = t.fileId AND fr.project = t.project
+           AND fr.outcome IN ('unexpected', 'failed', 'flaky', 'timedOut')
+           AND fr.createdAt >= ? AND fr.createdAt < ?
+       )`
+    : '';
+  const failedParams = failedOnly ? [from, to] : [];
 
   const flakyRow = db
     .prepare(
@@ -422,19 +483,40 @@ export function getFlakySummaryInWindow(
          AND EXISTS (
            SELECT 1 FROM test_runs tr
            WHERE tr.testId = t.testId AND tr.fileId = t.fileId AND tr.project = t.project
-             AND tr.outcome != 'skipped' AND tr.createdAt >= ? AND tr.createdAt < ?
-         )`
+             AND tr.createdAt >= ? AND tr.createdAt < ?
+         )
+         ${failedClause}`
     )
-    .get(...(scoped ? [warningThreshold, project, from, to] : [warningThreshold, from, to])) as {
+    .get(
+      ...(scoped
+        ? [warningThreshold, project, from, to, ...failedParams]
+        : [warningThreshold, from, to, ...failedParams])
+    ) as {
     flakyCount: number;
   };
 
+  const totalFailedClause = failedOnly
+    ? `AND testId IN (
+         SELECT DISTINCT testId FROM test_runs
+         WHERE outcome IN ('unexpected', 'failed', 'flaky', 'timedOut')
+           AND createdAt >= ? AND createdAt < ? ${scoped ? 'AND project = ?' : ''}
+       )`
+    : '';
   const totalRow = db
     .prepare(
       `SELECT COUNT(DISTINCT testId) AS total FROM test_runs
-       WHERE outcome != 'skipped' AND createdAt >= ? AND createdAt < ? ${scoped ? 'AND project = ?' : ''}`
+       WHERE createdAt >= ? AND createdAt < ? ${scoped ? 'AND project = ?' : ''}
+         ${totalFailedClause}`
     )
-    .get(...(scoped ? [from, to, project] : [from, to])) as { total: number };
+    .get(
+      ...(scoped
+        ? failedOnly
+          ? [from, to, project, from, to, project]
+          : [from, to, project]
+        : failedOnly
+          ? [from, to, from, to]
+          : [from, to])
+    ) as { total: number };
 
   return { total: totalRow?.total ?? 0, flakyCount: flakyRow?.flakyCount ?? 0 };
 }

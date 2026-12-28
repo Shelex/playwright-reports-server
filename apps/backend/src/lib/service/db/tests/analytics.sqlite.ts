@@ -23,9 +23,17 @@ export class TestAnalyticsDatabase extends TestDbBase {
     project: string | undefined,
     from: string,
     to: string,
-    warningThreshold: number
+    warningThreshold: number,
+    failedOnly = false
   ): { total: number; flakyCount: number } {
-    return testQueries.getFlakySummaryInWindow(this.db, project, from, to, warningThreshold);
+    return testQueries.getFlakySummaryInWindow(
+      this.db,
+      project,
+      from,
+      to,
+      warningThreshold,
+      failedOnly
+    );
   }
   public getFailedTestRunsInWindow(
     project: string | undefined,
@@ -92,7 +100,8 @@ export class TestAnalyticsDatabase extends TestDbBase {
     testId: string,
     fileId: string,
     errorSignature: string,
-    excludeReportId: string
+    excludeReportId: string,
+    before?: string
   ): {
     priorOccurrenceCount: number;
     firstOccurrence: {
@@ -101,38 +110,87 @@ export class TestAnalyticsDatabase extends TestDbBase {
       displayNumber: number | null;
       title: string | null;
     } | null;
+    tracesOccurrence: {
+      reportId: string;
+      createdAt: string;
+      displayNumber: number | null;
+      title: string | null;
+    } | null;
   } {
     if (!errorSignature) {
-      return { priorOccurrenceCount: 0, firstOccurrence: null };
+      return { priorOccurrenceCount: 0, firstOccurrence: null, tracesOccurrence: null };
     }
-    const countCompiled = this.k
-      .selectFrom('test_runs')
-      .select((eb) => eb.fn.countAll<number>().as('c'))
-      .where('testId', '=', testId)
-      .where('fileId', '=', fileId)
-      .where('error_signature', '=', errorSignature)
-      .where('reportId', '!=', excludeReportId)
-      .compile();
-    const countRow = this.db.prepare(countCompiled.sql).get(...countCompiled.parameters) as {
-      c: number;
-    };
-    const firstCompiled = this.k
-      .selectFrom('test_runs as tr')
-      .innerJoin('reports as r', 'r.reportID', 'tr.reportId')
-      .select(['tr.reportId', 'tr.createdAt', 'r.displayNumber', 'r.title'])
-      .where('tr.testId', '=', testId)
-      .where('tr.fileId', '=', fileId)
-      .where('tr.error_signature', '=', errorSignature)
-      .where('tr.reportId', '!=', excludeReportId)
-      .orderBy('tr.createdAt', 'asc')
-      .limit(1)
-      .compile();
-    const firstRow = this.db.prepare(firstCompiled.sql).get(...firstCompiled.parameters) as
+    const current = this.db
+      .prepare(
+        `SELECT createdAt FROM test_runs WHERE testId = ? AND fileId = ? AND reportId = ? LIMIT 1`
+      )
+      .get(testId, fileId, excludeReportId) as { createdAt: string } | undefined;
+    const cutoff = before ?? current?.createdAt ?? new Date().toISOString();
+
+    const countRow = this.db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM test_runs
+          WHERE testId = ? AND fileId = ? AND error_signature = ? AND createdAt < ?`
+      )
+      .get(testId, fileId, errorSignature, cutoff) as { c: number };
+
+    const firstRow = this.db
+      .prepare(
+        `SELECT tr.reportId, tr.createdAt, r.displayNumber, r.title
+           FROM test_runs tr
+           JOIN reports r ON r.reportID = tr.reportId
+          WHERE tr.testId = ? AND tr.fileId = ? AND tr.error_signature = ? AND tr.createdAt <= ?
+          ORDER BY tr.createdAt ASC
+          LIMIT 1`
+      )
+      .get(testId, fileId, errorSignature, cutoff) as
       | { reportId: string; createdAt: string; displayNumber: number | null; title: string | null }
       | undefined;
+
+    const firstHasTraces = firstRow
+      ? Boolean(
+          this.db
+            .prepare(
+              `SELECT 1 AS ok
+                 FROM test_runs tr
+                 JOIN reports r ON r.reportID = tr.reportId
+                WHERE tr.testId = ? AND tr.fileId = ? AND tr.reportId = ?
+                  AND tr.has_trace = 1
+                  AND r.artifactsMissingAt IS NULL AND r.tracesDeletedAt IS NULL
+                LIMIT 1`
+            )
+            .get(testId, fileId, firstRow.reportId)
+        )
+      : false;
+
+    const tracesRow =
+      firstRow && !firstHasTraces
+        ? (this.db
+            .prepare(
+              `SELECT tr.reportId, tr.createdAt, r.displayNumber, r.title
+                 FROM test_runs tr
+                 JOIN reports r ON r.reportID = tr.reportId
+                WHERE tr.testId = ? AND tr.fileId = ? AND tr.error_signature = ? AND tr.createdAt <= ?
+                  AND r.artifactsMissingAt IS NULL
+                  AND tr.has_trace = 1
+                  AND r.tracesDeletedAt IS NULL
+                ORDER BY tr.createdAt DESC
+                LIMIT 1`
+            )
+            .get(testId, fileId, errorSignature, cutoff) as
+            | {
+                reportId: string;
+                createdAt: string;
+                displayNumber: number | null;
+                title: string | null;
+              }
+            | undefined)
+        : undefined;
+
     return {
       priorOccurrenceCount: countRow?.c ?? 0,
       firstOccurrence: firstRow ?? null,
+      tracesOccurrence: tracesRow && tracesRow.reportId !== firstRow?.reportId ? tracesRow : null,
     };
   }
 

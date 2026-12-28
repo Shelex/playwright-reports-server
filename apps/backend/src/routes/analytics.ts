@@ -25,15 +25,18 @@ export async function registerAnalyticsRoutes(fastify: FastifyInstance) {
         from,
         to,
         failedOnly,
+        strict,
       } = request.query as {
         project?: string;
         from?: string;
         to?: string;
         failedOnly?: string;
+        strict?: string;
       };
       const failedOnlyFlag = failedOnly === 'true' || failedOnly === '1';
+      const strictFlag = strict === 'true' || strict === '1';
       const { result: analyticsData, error } = await withError(
-        analyticsService.getAnalyticsData(project, from, to, failedOnlyFlag)
+        analyticsService.getAnalyticsData(project, from, to, failedOnlyFlag, strictFlag)
       );
 
       if (error) {

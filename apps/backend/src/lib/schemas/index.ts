@@ -480,6 +480,8 @@ export const TestsQuerySchema = z.object({
   regressedSince: z.string().optional(),
   resolvedSince: z.string().optional(),
   slim: z.string().optional(),
+  failedOnly: z.string().optional(),
+  strict: z.string().optional(),
 });
 
 export const QuarantineUpdateSchema = z

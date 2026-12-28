@@ -215,9 +215,10 @@ export class TestQueriesDatabase extends TestDbBase {
   }
   public getTestsSummary(
     project: string | undefined,
-    warningThreshold: number
+    warningThreshold: number,
+    failedOnly = false
   ): { total: number; flakyTests: TestWithQuarantineInfoRow[] } {
-    return testQueries.getTestsSummary(this.db, project, warningThreshold);
+    return testQueries.getTestsSummary(this.db, project, warningThreshold, failedOnly);
   }
 
   public getLaneFailureHistory(
@@ -225,7 +226,7 @@ export class TestQueriesDatabase extends TestDbBase {
     fileId: string,
     project: string,
     errorSignature: string | null,
-    excludeReportId: string,
+    _excludeReportId: string,
     before: string
   ): ReportTestFailure['history'] {
     const lane = [testId, fileId, project] as const;
@@ -233,11 +234,11 @@ export class TestQueriesDatabase extends TestDbBase {
       .prepare(
         `SELECT COUNT(*) AS totalFailures,
                 COUNT(DISTINCT error_signature) AS distinctErrors,
-                SUM(CASE WHEN error_signature = ? AND reportId <> ? THEN 1 ELSE 0 END) AS priorOccurrenceCount
+                SUM(CASE WHEN error_signature = ? AND createdAt < ? THEN 1 ELSE 0 END) AS priorOccurrenceCount
            FROM test_runs
           WHERE testId = ? AND fileId = ? AND project = ? AND error_signature IS NOT NULL`
       )
-      .get(errorSignature, excludeReportId, ...lane) as {
+      .get(errorSignature, before, ...lane) as {
       totalFailures: number;
       distinctErrors: number;
       priorOccurrenceCount: number | null;
@@ -261,18 +262,58 @@ export class TestQueriesDatabase extends TestDbBase {
                FROM test_runs tr
                JOIN reports r ON r.reportID = tr.reportId
               WHERE tr.testId = ? AND tr.fileId = ? AND tr.project = ?
-                AND tr.error_signature = ? AND tr.reportId <> ?
+                AND tr.error_signature = ? AND tr.createdAt <= ?
               ORDER BY tr.createdAt ASC
               LIMIT 1`
           )
-          .get(...lane, errorSignature, excludeReportId) as
+          .get(...lane, errorSignature, before) as
           | ReportTestFailure['history']['firstOccurrence']
           | undefined) ?? null)
       : null;
 
+    const firstHasTraces = firstOccurrence
+      ? Boolean(
+          this.db
+            .prepare(
+              `SELECT 1 AS ok
+                 FROM test_runs tr
+                 JOIN reports r ON r.reportID = tr.reportId
+                WHERE tr.testId = ? AND tr.fileId = ? AND tr.project = ?
+                  AND tr.reportId = ? AND tr.has_trace = 1
+                  AND r.artifactsMissingAt IS NULL AND r.tracesDeletedAt IS NULL
+                LIMIT 1`
+            )
+            .get(...lane, firstOccurrence.reportId)
+        )
+      : false;
+
+    const tracesOccurrence =
+      errorSignature && firstOccurrence && !firstHasTraces
+        ? ((this.db
+            .prepare(
+              `SELECT tr.reportId, tr.createdAt, r.displayNumber, r.title
+                 FROM test_runs tr
+                 JOIN reports r ON r.reportID = tr.reportId
+                WHERE tr.testId = ? AND tr.fileId = ? AND tr.project = ?
+                  AND tr.error_signature = ? AND tr.createdAt <= ?
+                  AND r.artifactsMissingAt IS NULL
+                  AND tr.has_trace = 1
+                  AND r.tracesDeletedAt IS NULL
+                ORDER BY tr.createdAt DESC
+                LIMIT 1`
+            )
+            .get(...lane, errorSignature, before) as
+            | ReportTestFailure['history']['firstOccurrence']
+            | undefined) ?? null)
+        : null;
+
     return {
       priorOccurrenceCount: errorSignature ? (counts.priorOccurrenceCount ?? 0) : null,
       firstOccurrence,
+      tracesOccurrence:
+        tracesOccurrence && tracesOccurrence.reportId !== firstOccurrence?.reportId
+          ? tracesOccurrence
+          : null,
       distinctErrors: counts.distinctErrors,
       totalFailures: counts.totalFailures,
       previousFailure: previous

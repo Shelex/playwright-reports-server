@@ -97,7 +97,7 @@ function TrendSparklinesImpl({
       <SparklineCard title="Duration Trend" subtitle="Total run duration over time">
         <div className="h-20">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={durationTrend.slice(-30).reverse()}>
+            <AreaChart data={durationTrend.slice(-30)}>
               <XAxis dataKey="date" hide tick={{ fontSize: 10 }} />
               <Tooltip content={<CustomTooltip />} />
               <Area
@@ -124,7 +124,7 @@ function TrendSparklinesImpl({
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={flakyCountTrend.slice(-30).reverse()}>
+              <AreaChart data={flakyCountTrend.slice(-30)}>
                 <XAxis dataKey="date" hide tick={{ fontSize: 10 }} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area
@@ -149,7 +149,7 @@ function TrendSparklinesImpl({
       >
         <div className="h-20">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={slowCountTrend.slice(-30).reverse()}>
+            <AreaChart data={slowCountTrend.slice(-30)}>
               <XAxis dataKey="date" hide tick={{ fontSize: 10 }} />
               <Tooltip content={<CustomTooltip />} />
               <Area

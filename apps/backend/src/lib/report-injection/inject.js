@@ -1008,15 +1008,17 @@ function renderFeedbackPanel({
         </div>`
       : '';
 
-  const firstOccIsCurrent = historyData.firstOccurrence?.reportId === rid;
-  const firstFoundInline =
-    historyData.firstOccurrence && !firstOccIsCurrent
-      ? `<span class="llm-feedback-firstfound">
-          First found in
-          <a href="/report/${historyData.firstOccurrence.reportId}" target="_blank" rel="noopener">${reportLinkLabel(historyData.firstOccurrence.reportId, historyData.firstOccurrence.displayNumber, historyData.firstOccurrence.title)}</a>
+  const firstFoundInline = historyData.firstOccurrence
+    ? `<span class="llm-feedback-firstfound">
+          first seen
+          <a href="/report/${historyData.firstOccurrence.reportId}" target="_blank" rel="noopener">${historyData.firstOccurrence.displayNumber ? `#${historyData.firstOccurrence.displayNumber}` : reportLinkLabel(historyData.firstOccurrence.reportId, historyData.firstOccurrence.displayNumber, historyData.firstOccurrence.title)}</a>${
+            historyData.tracesOccurrence
+              ? `, traces available <a href="/report/${historyData.tracesOccurrence.reportId}" target="_blank" rel="noopener">${historyData.tracesOccurrence.displayNumber ? `#${historyData.tracesOccurrence.displayNumber}` : 'report'}</a>`
+              : ''
+          }
           - ${relativeTimeShort(historyData.firstOccurrence.createdAt)}
         </span>`
-      : '';
+    : '';
 
   const priorCount = historyData.priorOccurrenceCount ?? 0;
   const failureChip =
