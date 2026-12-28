@@ -80,6 +80,10 @@ export const createClient = (config: S3ClientEnv = env) => {
     ...(credentials && { credentials }),
     // S3-compatible services like Minio require path-style addressing.
     forcePathStyle: true,
+    // The SDK default (WHEN_SUPPORTED) signs presigned upload URLs with the
+    // CRC32 of an empty body, so storage that enforces the checksum rejects
+    // every real blob. Uploads here stream bodies of unknown length anyway.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
   });
 
   return client;
@@ -354,7 +358,7 @@ export class S3 implements Storage {
   async deleteResults(resultIDs: string[]): Promise<void> {
     const objects = resultIDs.map((id) => `${RESULTS_BUCKET}/${id}.zip`);
 
-    await withError(this.clear(...objects));
+    await this.clear(...objects);
   }
 
   async deleteReports(reports: ReportPath[]): Promise<string[]> {

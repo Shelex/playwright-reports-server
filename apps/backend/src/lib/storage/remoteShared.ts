@@ -62,8 +62,8 @@ export async function deleteReportsByPrefix(
   const outcomes = await processWithConcurrency(reports, 10, async (report) => {
     const entries = await listEntries(reportPrefix(report.reportID, report.storagePath));
     if (entries.length === 0) {
-      console.warn(`[${label}] report ${report.reportID} listed no objects, not confirming`);
-      return null;
+      // Nothing stored under the prefix: the files are already gone.
+      return report.reportID;
     }
     const { error } = await withError(clear(entries.map((entry) => entry.key)));
     if (error) {
@@ -72,5 +72,11 @@ export async function deleteReportsByPrefix(
     }
     return report.reportID;
   });
-  return outcomes.filter((id): id is string => id !== null);
+  const deleted = outcomes.filter((id): id is string => id !== null);
+  if (deleted.length < reports.length) {
+    throw new Error(
+      `[${label}] failed to delete objects for ${reports.length - deleted.length} of ${reports.length} report(s)`
+    );
+  }
+  return deleted;
 }

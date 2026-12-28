@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import Database from 'better-sqlite3';
 
+const AUTO_VACUUM_INCREMENTAL = 2;
+
 const initiatedDb = Symbol.for('playwright.reports.db');
 const instance = globalThis as typeof globalThis & {
   [initiatedDb]?: Database.Database;
@@ -36,13 +38,23 @@ export function createDatabase(): Database.Database {
       verbose: undefined,
     });
 
+    // auto_vacuum only takes effect on a database with no tables yet, and
+    // switching an existing database into WAL also locks it in. Set it first,
+    // and convert a database created before this fix once with VACUUM.
+    db.pragma('auto_vacuum = INCREMENTAL');
+    const autoVacuum = db.pragma('auto_vacuum', { simple: true }) as number;
+    const pageCount = db.pragma('page_count', { simple: true }) as number;
+    if (autoVacuum !== AUTO_VACUUM_INCREMENTAL && pageCount > 0) {
+      console.log('[db] converting database to incremental auto_vacuum (one-time VACUUM)');
+      db.exec('VACUUM');
+    }
+
     db.pragma('journal_mode = WAL');
     db.pragma('synchronous = NORMAL');
     db.pragma('cache_size = -8000');
     db.pragma('mmap_size = 33554432');
     db.pragma('temp_store = MEMORY');
     db.pragma('foreign_keys = ON');
-    db.pragma('auto_vacuum = INCREMENTAL');
   } catch (error) {
     // A volume that ran out of space fails right at the WAL pragma. Don't leak the
     // half-open connection: recovery frees space and opens a fresh one.

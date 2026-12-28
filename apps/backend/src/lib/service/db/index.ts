@@ -39,6 +39,8 @@ export type { LlmTaskRow, LlmTaskStatus, LlmTaskType } from './llmTasks.sqlite.j
 export { llmTasksDb } from './llmTasks.sqlite.js';
 export type { NotificationLogQueryFilters } from './notificationLog.sqlite.js';
 export { notificationLogDb } from './notificationLog.sqlite.js';
+export type { NotificationOutboxEntry } from './notificationOutbox.sqlite.js';
+export { notificationOutboxDb } from './notificationOutbox.sqlite.js';
 export { notificationStateDb } from './notificationState.sqlite.js';
 export type { ProjectSummaryRow } from './projectSummary.sqlite.js';
 export { projectSummaryDb } from './projectSummary.sqlite.js';

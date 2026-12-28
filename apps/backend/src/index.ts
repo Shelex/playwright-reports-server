@@ -117,10 +117,12 @@ async function start() {
 
   const closeGracefully = async (signal: string) => {
     fastify.log.info(`Received signal to terminate: ${signal}`);
-    llmAnalysisQueue.stop();
-    await lifecycle.cleanup();
+    // Stop accepting connections and let in-flight requests finish while the
+    // database and its replication are still up, so their writes get replicated.
     closeAllSseStreams();
     await fastify.close();
+    llmAnalysisQueue.stop();
+    await lifecycle.cleanup();
     process.exit(0);
   };
 

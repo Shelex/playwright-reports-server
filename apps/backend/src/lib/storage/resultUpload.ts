@@ -75,7 +75,7 @@ export async function uploadResult(
       return;
     }
 
-    const { error } = await withError(
+    const { result: response, error } = await withError(
       fetch(options.presignedUrl, {
         method: 'PUT',
         body: Readable.toWeb(uploadStream, {
@@ -94,6 +94,17 @@ export async function uploadResult(
     if (error) {
       console.error(`[storage] presigned upload error: ${error.message}`);
       throw error;
+    }
+
+    // fetch resolves for any HTTP response, so a rejected write (403 on an
+    // expired URL, 400 on a checksum mismatch, 5xx, ...) only shows up here.
+    if (!response?.ok) {
+      const detail = (await response?.text().catch(() => '')) ?? '';
+      const message = `presigned upload rejected with HTTP ${response?.status ?? 'unknown'}${
+        detail ? `: ${detail.slice(0, 200).trim()}` : ''
+      }`;
+      console.error(`[storage] ${message}`);
+      throw new Error(message);
     }
 
     await onUploadSuccess?.();

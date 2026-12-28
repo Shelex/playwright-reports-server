@@ -10,6 +10,7 @@ import * as testsFtsTagsAnnotations from './0006_tests_fts_tags_annotations.js';
 import * as reportCleanupState from './0007_report_cleanup_state.js';
 import * as dailyTestTotals from './0008_daily_test_totals.js';
 import * as githubSyncFailedArtifacts from './0009_github_sync_failed_artifacts.js';
+import * as notificationOutbox from './0010_notification_outbox.js';
 
 const MIGRATIONS: Record<string, Migration> = {
   '0001_baseline': { up: baseline.up, down: baseline.down },
@@ -33,6 +34,7 @@ const MIGRATIONS: Record<string, Migration> = {
     up: githubSyncFailedArtifacts.up,
     down: githubSyncFailedArtifacts.down,
   },
+  '0010_notification_outbox': { up: notificationOutbox.up, down: notificationOutbox.down },
 };
 
 export async function migrateToLatest(db: Kysely<Database>): Promise<void> {

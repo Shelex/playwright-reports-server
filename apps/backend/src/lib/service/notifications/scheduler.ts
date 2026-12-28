@@ -7,7 +7,8 @@ import { Cron } from 'croner';
 import { configCache } from '../cache/config.js';
 import { CronService, cronOptions } from '../cron.js';
 import { notificationStateDb } from '../db/index.js';
-import { dispatchOne, writeLog } from './dispatch-helpers.js';
+import { deliverLive } from './delivery.js';
+import { writeLog } from './dispatch-helpers.js';
 import type { DispatchResult } from './providers/types.js';
 import {
   activeProjectsForWindow,
@@ -144,7 +145,7 @@ class NotificationScheduler {
         });
         const allowlist = scheduleVariables();
 
-        const result = await dispatchOne(channel, rule, context, allowlist);
+        const result = await deliverLive(channel, rule, context, allowlist);
         writeLog(channel, rule, result, 'live');
         if (result.ok) {
           notificationStateDb.recordFire(channel.id, rule.id, project, now);

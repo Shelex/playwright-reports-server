@@ -486,7 +486,11 @@ export async function registerConfigRoutes(fastify: FastifyInstance) {
         }
 
         delete config.oauth;
-        const { error: saveConfigError } = await withError(service.updateConfig(config));
+        // `config` is a snapshot read before the upload above. Notifications and
+        // OAuth are saved through their own endpoints, so writing the snapshot's
+        // copies back could undo a change saved in the meantime.
+        const { notifications: _notifications, ...configPatch } = config;
+        const { error: saveConfigError } = await withError(service.updateConfig(configPatch));
 
         if (saveConfigError) {
           return reply.status(500).send({
