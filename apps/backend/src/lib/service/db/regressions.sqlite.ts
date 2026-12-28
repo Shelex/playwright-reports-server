@@ -786,15 +786,6 @@ export class RegressionsDatabase {
       const isFailed = o === 'failed' || o === 'unexpected';
 
       if (isSkipped) {
-        if (lane.openRegressionId) {
-          closeStmt.run(
-            reportId,
-            lane.thisCreatedAt,
-            null,
-            lane.thisCreatedAt,
-            lane.openRegressionId
-          );
-        }
         continue;
       }
       if (isGreen) {

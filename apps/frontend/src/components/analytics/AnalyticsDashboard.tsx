@@ -28,6 +28,8 @@ const DASHBOARD_SECTIONS: Array<{ id: string; label: string }> = [
 interface DashboardSectionNavProps {
   failedOnly: boolean;
   onFailedOnlyChange: (value: boolean) => void;
+  strict: boolean;
+  onStrictChange: (value: boolean) => void;
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
   project: string;
@@ -54,6 +56,14 @@ export default function AnalyticsDashboard() {
   const [failedOnly, setFailedOnly] = useState(
     () => searchParams.get('failedOnly') === '1' || searchParams.get('failedOnly') === 'true'
   );
+  const [strict, setStrict] = useState(() => {
+    if (searchParams.get('strict') === '1' || searchParams.get('strict') === 'true') return true;
+    try {
+      return localStorage.getItem('pwrs-analytics-strict') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Reflect filter state into URL search params so the view is shareable.
   useSyncSearchParams({
@@ -61,13 +71,14 @@ export default function AnalyticsDashboard() {
     from: dateRange.from ?? null,
     to: dateRange.to ?? null,
     failedOnly: failedOnly ? '1' : null,
+    strict: strict ? '1' : null,
   });
 
   const {
     data: analyticsData,
     error,
     isPending,
-  } = useAnalyticsData(project, dateRange, failedOnly);
+  } = useAnalyticsData(project, dateRange, failedOnly, strict);
 
   const initialRunHealth = analyticsData?.runHealthMetrics ?? [];
   const totalRunsCount = analyticsData?.overviewStats?.totalRuns ?? initialRunHealth.length;
@@ -159,7 +170,7 @@ export default function AnalyticsDashboard() {
   }, [applyTestsFilter, clearRegressionFilters, searchParams]);
 
   const handleNewRegressionsClick = useCallback(() => {
-    const target = dateRange.from ?? null;
+    const target = dateRange.from ?? '1970-01-01T00:00:00.000Z';
     const alreadyActive =
       searchParams.get('regressedSince') === target &&
       searchParams.get('regressedOnly') !== '1' &&
@@ -178,7 +189,7 @@ export default function AnalyticsDashboard() {
   }, [applyTestsFilter, clearRegressionFilters, dateRange.from, searchParams]);
 
   const handleResolvedRegressionsClick = useCallback(() => {
-    const target = dateRange.from ?? null;
+    const target = dateRange.from ?? '1970-01-01T00:00:00.000Z';
     const alreadyActive =
       searchParams.get('resolvedSince') === target &&
       !searchParams.get('regressedOnly') &&
@@ -228,6 +239,15 @@ export default function AnalyticsDashboard() {
       <DashboardSectionNav
         failedOnly={failedOnly}
         onFailedOnlyChange={setFailedOnly}
+        strict={strict}
+        onStrictChange={(value) => {
+          setStrict(value);
+          try {
+            localStorage.setItem('pwrs-analytics-strict', value ? '1' : '0');
+          } catch {
+            /* ignore quota / private mode */
+          }
+        }}
         dateRange={dateRange}
         onDateRangeChange={onDateRangeChange}
         project={project}
@@ -276,7 +296,12 @@ export default function AnalyticsDashboard() {
 
       <section id="tests" className="scroll-mt-32">
         <LazyVisible rootMargin="200px 0px" minHeight={320}>
-          <TestManagementWidget project={project} dateRange={dateRange} />
+          <TestManagementWidget
+            project={project}
+            dateRange={dateRange}
+            failedOnly={failedOnly}
+            strict={strict}
+          />
         </LazyVisible>
       </section>
 
@@ -297,6 +322,8 @@ export default function AnalyticsDashboard() {
 function DashboardSectionNav({
   failedOnly,
   onFailedOnlyChange,
+  strict,
+  onStrictChange,
   dateRange,
   onDateRangeChange,
   project,
@@ -371,6 +398,14 @@ function DashboardSectionNav({
             <span className={failedOnly ? 'font-medium text-danger' : 'text-muted-foreground'}>
               Only failures
             </span>
+          </label>
+          <label
+            htmlFor="dashboard-strict"
+            className="flex items-center gap-2 text-sm select-none cursor-pointer"
+            title="Count a pass on retry as flaky"
+          >
+            <Switch id="dashboard-strict" checked={strict} onCheckedChange={onStrictChange} />
+            <span className={strict ? 'font-medium' : 'text-muted-foreground'}>Strict</span>
           </label>
           <DateRangeSelect
             selectedRange={dateRange}

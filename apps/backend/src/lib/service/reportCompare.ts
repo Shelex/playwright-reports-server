@@ -211,7 +211,7 @@ export const compareReports = (
 
     if (ob === 'fail' && (oa === 'pass' || oa === 'flaky' || oa === 'skipped')) {
       newlyFailed.push(entry);
-    } else if (oa === 'fail' && (ob === 'pass' || ob === 'flaky' || ob === 'skipped')) {
+    } else if (oa === 'fail' && (ob === 'pass' || ob === 'flaky')) {
       fixed.push(entry);
     } else if (oa === 'fail' && ob === 'fail') {
       stillFailing.push(entry);

@@ -232,13 +232,14 @@ export function resolveTestIdentity(
 export function resolveTestRun(
   testId: string,
   reportId: string
-): { fileId: string; project: string; errorSignature?: string } | null {
+): { fileId: string; project: string; errorSignature?: string; createdAt: string } | null {
   const run = testDb.getRunByReportAndTest(reportId, testId);
   if (!run) return null;
   return {
     fileId: run.fileId,
     project: run.project,
     errorSignature: run.errorSignature ?? undefined,
+    createdAt: run.createdAt,
   };
 }
 
@@ -293,9 +294,10 @@ export async function buildTestBrief(
           testId,
           fileId,
           latestFailedRun.errorSignature,
-          latestFailedRun.reportId
+          latestFailedRun.reportId,
+          latestFailedRun.createdAt
         )
-      : { priorOccurrenceCount: 0, firstOccurrence: null };
+      : { priorOccurrenceCount: 0, firstOccurrence: null, tracesOccurrence: null };
 
   const analysisRow = preFetched
     ? (preFetched.analysisByKey.get(key) ?? null)

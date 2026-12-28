@@ -34,15 +34,19 @@ export default function TestDetailPage() {
   const { testId = '' } = useParams<{ testId: string }>();
   const [searchParams] = useSearchParams();
   const project = searchParams.get('project') ?? defaultProjectName;
+  const strict =
+    searchParams.get('strict') === '1' ||
+    searchParams.get('strict') === 'true' ||
+    (typeof localStorage !== 'undefined' && localStorage.getItem('pwrs-analytics-strict') === '1');
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger-only deps
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [testId, project]);
 
-  const detailUrl = `/api/test/${testId}/detail?project=${encodeURIComponent(project)}`;
+  const detailUrl = `/api/test/${testId}/detail?project=${encodeURIComponent(project)}${strict ? '&strict=true' : ''}`;
   const { data, isLoading, error } = useQuery<ApiResponse<TestDetail>>(detailUrl, {
-    dependencies: [testId, project],
+    dependencies: [testId, project, strict],
   });
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import {
   testAnalyticsDb,
 } from './db/index.js';
 import { service } from './index.js';
+import { passRateFromCounts } from './pass-rate.js';
 import { testManagementService } from './test-management/index.js';
 
 const RUN_HEALTH_PAGE_SIZE = 100;
@@ -41,6 +42,7 @@ type Window = { from?: string; to?: string };
 interface TrendAggregate {
   count: number;
   totalPassed: number;
+  totalFailed: number;
   totalExecuted: number;
   totalFlaky: number;
   sumDuration: number;
@@ -49,6 +51,7 @@ interface TrendAggregate {
 const EMPTY_TREND_AGGREGATE: TrendAggregate = {
   count: 0,
   totalPassed: 0,
+  totalFailed: 0,
   totalExecuted: 0,
   totalFlaky: 0,
   sumDuration: 0,
@@ -81,11 +84,11 @@ function reportAggregateFromRows(reports: ReportAnalyticsRow[]): ReportAggregate
   };
 }
 
-function passRateOf(agg: TrendAggregate): number {
-  return agg.totalExecuted > 0 ? (agg.totalPassed / agg.totalExecuted) * 100 : 0;
+function passRateOf(agg: TrendAggregate | ReportAggregate, strict: boolean): number {
+  return passRateFromCounts(agg.totalPassed, agg.totalFailed, agg.totalFlaky, strict);
 }
 
-function avgDurationOf(agg: TrendAggregate): number {
+function avgDurationOf(agg: TrendAggregate | ReportAggregate): number {
   return agg.count > 0 ? agg.sumDuration / agg.count : 0;
 }
 
@@ -104,13 +107,20 @@ export class AnalyticsService {
     project?: string,
     from?: string,
     to?: string,
-    failedOnly = false
+    failedOnly = false,
+    strict = false
   ): Promise<AnalyticsData> {
-    const cacheKey = [project ?? 'all', from ?? '', to ?? '', failedOnly ? '1' : '0'].join('|');
+    const cacheKey = [
+      project ?? 'all',
+      from ?? '',
+      to ?? '',
+      failedOnly ? '1' : '0',
+      strict ? '1' : '0',
+    ].join('|');
     const cached = analyticsCache.get(cacheKey);
     if (cached && cached.expires > Date.now()) return cached.value;
 
-    const value = await this.computeAnalyticsData(project, from, to, failedOnly);
+    const value = await this.computeAnalyticsData(project, from, to, failedOnly, strict);
 
     analyticsCache.set(cacheKey, { expires: Date.now() + ANALYTICS_CACHE_TTL_MS, value });
     while (analyticsCache.size > ANALYTICS_CACHE_MAX_ENTRIES) {
@@ -125,7 +135,8 @@ export class AnalyticsService {
     project?: string,
     from?: string,
     to?: string,
-    failedOnly = false
+    failedOnly = false,
+    strict = false
   ): Promise<AnalyticsData> {
     const fetchScope = await this.fetchReportsForScope(project, from, to, failedOnly);
     const { displayReports, recentForTrend, olderTrendAggregate, olderRange, isBounded } =
@@ -142,38 +153,72 @@ export class AnalyticsService {
       config.testManagement?.warningThresholdPercentage ?? FLAKINESS_THRESHOLDS.WARNING_PERCENTAGE;
     const projectKey = project && project !== 'all' ? project : undefined;
 
-    const recentRange = isBounded
+    const displayRange: Window = isBounded
+      ? { from: from ?? undefined, to: to ?? undefined }
+      : windowFromReports(displayReports);
+    const recentRange: Window = isBounded
       ? { from: from ?? undefined, to: to ?? undefined }
       : windowFromReports(recentForTrend);
     const previousRange = olderRange ?? {};
+    const trendReports = displayReports.slice(0, TREND_MAX_POINTS);
+    const trendRange = windowFromReports(trendReports);
 
-    const recentAgg = testAnalyticsDb.getDurationAggregates(
+    const displayAgg = testAnalyticsDb.getDurationAggregates(
+      projectKey,
+      displayRange.from,
+      displayRange.to
+    );
+    const recentDurationAgg = testAnalyticsDb.getDurationAggregates(
       projectKey,
       recentRange.from,
       recentRange.to
     );
+    const trendDurationAgg = testAnalyticsDb.getDurationAggregates(
+      projectKey,
+      trendRange.from,
+      trendRange.to
+    );
+
+    const recentReportAgg = isBounded
+      ? fetchScope.displayAggregate
+      : reportAggregateFromRows(recentForTrend);
 
     const [
       overviewStats,
       runHealthMetrics,
       trendMetrics,
       testsSummary,
+      recentTestsSummary,
       previousTestsSummary,
       regressions,
     ] = await Promise.all([
       this.calculateOverviewStats(
         fetchScope.displayAggregate,
-        recentForTrend,
+        recentReportAgg,
         olderTrendAggregate,
         projectKey,
         previousRange,
-        recentAgg
+        displayAgg,
+        recentDurationAgg,
+        strict
       ),
       this.calculateRunHealthMetrics(displayReports),
-      this.calculateTrendMetrics(displayReports, projectKey, recentRange, recentAgg),
-      testManagementService.getTestsSummary(projectKey, warningThreshold, { from, to }),
+      this.calculateTrendMetrics(trendReports, projectKey, trendRange, trendDurationAgg),
+      testManagementService.getTestsSummary(projectKey, warningThreshold, {
+        from,
+        to,
+        failedOnly,
+      }),
+      testManagementService.getTestsSummary(projectKey, warningThreshold, {
+        from: recentRange.from,
+        to: recentRange.to,
+        failedOnly,
+      }),
       olderRange
-        ? testManagementService.getTestsSummary(projectKey, warningThreshold, olderRange)
+        ? testManagementService.getTestsSummary(projectKey, warningThreshold, {
+            ...olderRange,
+            failedOnly,
+          })
         : Promise.resolve({ total: 0, flakyCount: 0 }),
       Promise.resolve(
         regressionsDb.aggregateForAnalytics({ project: projectKey, since: from, until: to })
@@ -182,14 +227,14 @@ export class AnalyticsService {
 
     if (olderRange) {
       overviewStats.flakyTestsTrend = this.calculateTrend(
-        testsSummary.flakyCount,
+        recentTestsSummary.flakyCount,
         previousTestsSummary.flakyCount,
         warningThreshold
       );
       overviewStats.deltas = {
         ...overviewStats.deltas,
         flakyTests: this.computeDelta(
-          testsSummary.flakyCount,
+          recentTestsSummary.flakyCount,
           previousTestsSummary.flakyCount,
           warningThreshold
         ),
@@ -318,49 +363,45 @@ export class AnalyticsService {
 
   private async calculateOverviewStats(
     displayAggregate: ReportAggregate,
-    recentForTrend: ReportAnalyticsRow[],
+    recentAggregate: ReportAggregate,
     olderTrendAggregate: TrendAggregate,
     project: string | undefined,
     previousRange: Window,
-    recentAgg: DurationAggregate
+    displayDurationAgg: DurationAggregate,
+    recentDurationAgg: DurationAggregate,
+    strict: boolean
   ): Promise<OverviewStats> {
     const totalTests = displayAggregate.totalTests;
-    const totalPassed = displayAggregate.totalPassed;
-    // Skipped tests are excluded from pass rate - they aren't pass/fail outcomes.
-    const totalExecuted = displayAggregate.totalExecuted;
-    const passRate = totalExecuted > 0 ? (totalPassed / totalExecuted) * 100 : 0;
+    const passRate = passRateOf(displayAggregate, strict);
 
     const olderAgg = testAnalyticsDb.getDurationAggregates(
       project,
       previousRange.from,
       previousRange.to
     );
-    const averageTestDuration = recentAgg.avgDuration;
+    const averageTestDuration = displayDurationAgg.avgDuration;
+    const recentAverageTestDuration = recentDurationAgg.avgDuration;
     const olderAverageTestDuration = olderAgg.avgDuration;
 
-    const averageTestRunDuration =
-      displayAggregate.count > 0 ? displayAggregate.sumDuration / displayAggregate.count : 0;
+    const averageTestRunDuration = avgDurationOf(displayAggregate);
+    const recentAverageRunDuration = avgDurationOf(recentAggregate);
+    const olderAverageRunDuration = avgDurationOf(olderTrendAggregate);
 
-    const recentPassRate = await this.calculatePreviousPassRate(recentForTrend);
-    const olderPassRate = passRateOf(olderTrendAggregate);
+    const recentPassRate = passRateOf(recentAggregate, strict);
+    const olderPassRate = passRateOf(olderTrendAggregate, strict);
     const passRateTrend = this.calculateTrend(recentPassRate, olderPassRate, 2);
 
     const config = await service.getConfig();
     const flakinessThreshold =
       config.testManagement?.warningThresholdPercentage ?? FLAKINESS_THRESHOLDS.WARNING_PERCENTAGE;
 
-    const recentFlakyOccurrences = recentForTrend.reduce(
-      (sum, report) => sum + (report.stats?.flaky || 0),
-      0
-    );
+    const recentFlakyOccurrences = recentAggregate.totalFlaky;
     const olderFlakyOccurrences = olderTrendAggregate.totalFlaky;
     const flakyTestsTrend = this.calculateTrend(
       recentFlakyOccurrences,
       olderFlakyOccurrences,
       flakinessThreshold
     );
-
-    const olderAverageRunDuration = avgDurationOf(olderTrendAggregate);
 
     const deltas = {
       passRate: this.computeDelta(recentPassRate, olderPassRate, 2),
@@ -369,8 +410,16 @@ export class AnalyticsService {
         olderFlakyOccurrences,
         flakinessThreshold
       ),
-      averageTestDuration: this.computeDelta(averageTestDuration, olderAverageTestDuration, 5),
-      averageTestRunDuration: this.computeDelta(averageTestRunDuration, olderAverageRunDuration, 5),
+      averageTestDuration: this.computeDelta(
+        recentAverageTestDuration,
+        olderAverageTestDuration,
+        5
+      ),
+      averageTestRunDuration: this.computeDelta(
+        recentAverageRunDuration,
+        olderAverageRunDuration,
+        5
+      ),
     };
 
     return {
@@ -451,12 +500,12 @@ export class AnalyticsService {
   }
 
   private async calculateTrendMetrics(
-    displayReports: ReportAnalyticsRow[],
+    trendReportsNewestFirst: ReportAnalyticsRow[],
     project: string | undefined,
-    recentRange: Window,
-    recentAgg: DurationAggregate
+    trendRange: Window,
+    trendAgg: DurationAggregate
   ): Promise<TrendMetrics> {
-    const trendReports = displayReports.slice(-TREND_MAX_POINTS);
+    const trendReports = [...trendReportsNewestFirst].reverse();
 
     const durationTrend = trendReports.map((report) => ({
       date: new Date(report.createdAt).toISOString(),
@@ -468,11 +517,11 @@ export class AnalyticsService {
       count: report.stats?.flaky || 0,
     }));
 
-    const slowThreshold = recentAgg.p95Duration > 0 ? recentAgg.p95Duration : 1000;
+    const slowThreshold = trendAgg.p95Duration > 0 ? trendAgg.p95Duration : 1000;
     const slowCountsByReport = testAnalyticsDb.getSlowCountsByReport(
       project,
-      recentRange.from,
-      recentRange.to,
+      trendRange.from,
+      trendRange.to,
       slowThreshold
     );
     const slowCountTrend = trendReports.map((report) => ({
@@ -485,20 +534,6 @@ export class AnalyticsService {
       flakyCountTrend,
       slowCountTrend,
     };
-  }
-
-  private async calculatePreviousPassRate(reports: ReportAnalyticsRow[]): Promise<number> {
-    if (reports.length === 0) return 0;
-
-    let totalExecuted = 0;
-    let totalPassed = 0;
-    for (const report of reports) {
-      const expected = report.stats?.expected || 0;
-      totalPassed += expected;
-      totalExecuted += expected + (report.stats?.unexpected || 0) + (report.stats?.flaky || 0);
-    }
-
-    return totalExecuted > 0 ? (totalPassed / totalExecuted) * 100 : 0;
   }
 
   private calculateTrend(

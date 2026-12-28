@@ -360,11 +360,13 @@ export async function registerLlmFeedbackRoutes(fastify: FastifyInstance) {
         });
       }
 
+      const currentRun = reportId ? resolveTestRun(testId, reportId) : undefined;
       const history = testAnalyticsDb.getFailureHistory(
         testId,
         resolvedFileId,
         resolvedSignature,
-        excludeReportId
+        excludeReportId,
+        currentRun?.createdAt
       );
       return reply.send({ success: true, data: history });
     }

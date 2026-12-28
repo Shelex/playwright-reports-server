@@ -53,8 +53,14 @@ function CrossProject({
 }
 
 function FailureHistory({ history }: { history: ReportTestFailure['history'] }) {
-  const { priorOccurrenceCount, firstOccurrence, distinctErrors, totalFailures, previousFailure } =
-    history;
+  const {
+    priorOccurrenceCount,
+    firstOccurrence,
+    tracesOccurrence,
+    distinctErrors,
+    totalFailures,
+    previousFailure,
+  } = history;
 
   return (
     <div className="rounded-md border bg-muted/30 p-3 space-y-1.5 text-xs">
@@ -75,14 +81,24 @@ function FailureHistory({ history }: { history: ReportTestFailure['history'] }) 
 
       {firstOccurrence && (
         <p className="text-muted-foreground">
-          First found in{' '}
+          first seen{' '}
           <RouterLink
             to={`/report/${firstOccurrence.reportId}`}
             className="text-primary hover:underline"
           >
-            {firstOccurrence.displayNumber ? `#${firstOccurrence.displayNumber} ` : ''}
-            {firstOccurrence.title ?? 'report'}
-          </RouterLink>{' '}
+            {firstOccurrence.displayNumber ? `#${firstOccurrence.displayNumber}` : 'report'}
+          </RouterLink>
+          {tracesOccurrence ? (
+            <>
+              {', traces available '}
+              <RouterLink
+                to={`/report/${tracesOccurrence.reportId}`}
+                className="text-primary hover:underline"
+              >
+                {tracesOccurrence.displayNumber ? `#${tracesOccurrence.displayNumber}` : 'report'}
+              </RouterLink>
+            </>
+          ) : null}{' '}
           · <FormattedDate date={firstOccurrence.createdAt} />
         </p>
       )}

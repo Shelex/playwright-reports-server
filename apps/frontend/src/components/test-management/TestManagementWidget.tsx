@@ -16,11 +16,15 @@ import { type TestRowItem, useTestMutations, useTestsQuery } from './useTestMana
 interface TestManagementWidgetProps {
   project?: string;
   dateRange?: DateRange;
+  failedOnly?: boolean;
+  strict?: boolean;
 }
 
 export default function TestManagementWidget({
   project,
   dateRange,
+  failedOnly = false,
+  strict = false,
 }: Readonly<TestManagementWidgetProps>) {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -53,7 +57,7 @@ export default function TestManagementWidget({
     FLAKINESS_THRESHOLDS.QUARANTINE_PERCENTAGE;
 
   const { tests, totalTests, isLoadingTests, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useTestsQuery({ filters, dateRange });
+    useTestsQuery({ filters, dateRange, failedOnly, strict });
 
   const tableContainerRef = useRef<HTMLDivElement>(null);
 

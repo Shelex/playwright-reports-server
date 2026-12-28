@@ -37,6 +37,7 @@ import {
 } from '../db/tests/definition.js';
 import { parseJsonColumn } from '../db/utils.js';
 import { service } from '../index.js';
+import { passRateFromCounts, passRateFromOutcomes } from '../pass-rate.js';
 import { computeErrorSignature } from './error-signature.js';
 import { classifyFailure } from './failure-classifier.js';
 import { computeFlakinessFromOutcomes } from './flakiness.js';
@@ -52,25 +53,22 @@ function exponentialMovingAverageDuration(runs: TestRunRow[]): number {
 }
 
 /** Skipped runs are not a pass/fail outcome, so they leave the denominator. */
-function historyPassRate(runs: TestRunRow[]): number {
-  let executed = 0;
-  let passed = 0;
-  for (const run of runs) {
-    if (run.outcome === ReportTestOutcomeEnum.Skipped) continue;
-    executed++;
-    if (run.outcome === ReportTestOutcomeEnum.Expected) passed++;
-  }
-  return executed === 0 ? 0 : Number(((passed / executed) * 100).toFixed(2));
+function historyPassRate(runs: TestRunRow[], strict: boolean): number {
+  return Number(
+    passRateFromOutcomes(
+      runs.map((run) => run.outcome),
+      strict
+    ).toFixed(2)
+  );
 }
 
-function toTestDetailStats(row: TestDetailStatsAggregate): TestDetailStats {
+function toTestDetailStats(row: TestDetailStatsAggregate, strict: boolean): TestDetailStats {
   const totalRuns = row.totalRuns ?? 0;
   const passed = row.passed ?? 0;
   const flaky = row.flaky ?? 0;
   const skipped = row.skipped ?? 0;
   const failed = Math.max(0, totalRuns - passed - flaky - skipped);
-  const executed = passed + failed + flaky;
-  const passRate = executed > 0 ? Math.round(((passed + flaky) / executed) * 10000) / 100 : 0;
+  const passRate = Math.round(passRateFromCounts(passed, failed, flaky, strict) * 100) / 100;
 
   let duration: TestDurationStats | undefined;
   if (row.durCount > 0 && row.mean != null) {
@@ -626,6 +624,8 @@ export class TestManagementService {
       regressedSince?: string;
       resolvedSince?: string;
       slim?: boolean;
+      failedOnly?: boolean;
+      strict?: boolean;
     }
   ): Promise<{
     data: TestWithQuarantineInfoRow[];
@@ -662,6 +662,8 @@ export class TestManagementService {
       regressedOnly: options?.regressedOnly,
       regressedSince: options?.regressedSince,
       resolvedSince: options?.resolvedSince,
+      failedOnly: options?.failedOnly,
+      strict: options?.strict,
     });
 
     if (rows.length === 0) return { data: [], total, reportRefs: [] };
@@ -727,7 +729,7 @@ export class TestManagementService {
                 report: refIndexByReportId.get(run.reportId) ?? 0,
                 outcome: run.outcome,
               })),
-              historyPassRate: historyPassRate(runs),
+              historyPassRate: historyPassRate(runs, options?.strict === true),
               emaDuration: exponentialMovingAverageDuration(runs),
             }
           : {}),
@@ -740,15 +742,25 @@ export class TestManagementService {
   async getTestsSummary(
     project?: string,
     warningThreshold: number = FLAKINESS_THRESHOLDS.WARNING_PERCENTAGE,
-    opts?: { from?: string; to?: string }
+    opts?: { from?: string; to?: string; failedOnly?: boolean }
   ): Promise<{ total: number; flakyCount: number }> {
     if (opts?.from || opts?.to) {
       const from = opts.from ?? '0001-01-01T00:00:00Z';
       const to = opts.to ?? new Date(Date.now() + 60_000).toISOString();
-      return testAnalyticsDb.getFlakySummaryInWindow(project, from, to, warningThreshold);
+      return testAnalyticsDb.getFlakySummaryInWindow(
+        project,
+        from,
+        to,
+        warningThreshold,
+        opts.failedOnly === true
+      );
     }
 
-    const { total, flakyTests } = testQueriesDb.getTestsSummary(project, warningThreshold);
+    const { total, flakyTests } = testQueriesDb.getTestsSummary(
+      project,
+      warningThreshold,
+      opts?.failedOnly === true
+    );
     const flakyTestIds = new Set<string>(flakyTests.map((t) => t.testId));
     return { total, flakyCount: flakyTestIds.size };
   }
@@ -769,7 +781,12 @@ export class TestManagementService {
     };
   }
 
-  async getTestDetail(testId: string, fileId: string, project: string): Promise<TestDetail | null> {
+  async getTestDetail(
+    testId: string,
+    fileId: string,
+    project: string,
+    strict = false
+  ): Promise<TestDetail | null> {
     let resolvedProject = project;
     if (!project || project === 'all') {
       const canonical = testDb.findTestByIds(testId, fileId);
@@ -782,7 +799,8 @@ export class TestManagementService {
 
     const runs = testDb.getTestRuns(testId, fileId, resolvedProject);
     const stats = toTestDetailStats(
-      testQueriesDb.getTestDetailStatsAggregate(testId, fileId, resolvedProject)
+      testQueriesDb.getTestDetailStatsAggregate(testId, fileId, resolvedProject),
+      strict
     );
     const failureGroups = buildFailureGroups(runs);
     const crossProject = buildCrossProjectOccurrences(testId, resolvedProject);

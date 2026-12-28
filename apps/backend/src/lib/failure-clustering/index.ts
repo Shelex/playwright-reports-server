@@ -152,7 +152,13 @@ function enrichClustersWithLifecycle(clusters: FailureCluster[]): void {
     }
 
     const override = overrides.get(c.id);
-    if (override) {
+    const lastSeen = c.tests.reduce(
+      (latest, test) => (test.lastSeen > latest ? test.lastSeen : latest),
+      ''
+    );
+    const resolvedStillHolds =
+      override?.state === 'resolved' && (!lastSeen || lastSeen <= override.resolvedAt);
+    if (override && (override.state !== 'resolved' || resolvedStillHolds)) {
       c.lifecycle = override.state;
       if (override.state === 'resolved') {
         c.resolution = {

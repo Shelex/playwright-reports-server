@@ -19,7 +19,18 @@ export interface AnalysisFeedback {
  */
 export interface TestFailureHistory {
   priorOccurrenceCount: number;
-  firstOccurrence: { reportId: string; createdAt: string } | null;
+  firstOccurrence: {
+    reportId: string;
+    createdAt: string;
+    displayNumber?: number | null;
+    title?: string | null;
+  } | null;
+  tracesOccurrence?: {
+    reportId: string;
+    createdAt: string;
+    displayNumber?: number | null;
+    title?: string | null;
+  } | null;
 }
 
 /** Phase 2: returned by GET /api/llm/feedback/related - one entry per other project that

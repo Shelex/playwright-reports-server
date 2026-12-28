@@ -50,9 +50,13 @@ function resolveHistory(body: TestsPageResponse): TestsPage {
 export function useTestsQuery({
   filters,
   dateRange,
+  failedOnly = false,
+  strict = false,
 }: {
   filters: TestFilters;
   dateRange?: DateRange;
+  failedOnly?: boolean;
+  strict?: boolean;
 }) {
   const session = useAuth();
   const debouncedSearch = useDebouncedValue(filters.search, 300);
@@ -89,11 +93,13 @@ export function useTestsQuery({
       }
       if (dateRange?.from) params.append('from', dateRange.from);
       if (dateRange?.to) params.append('to', dateRange.to);
+      if (failedOnly) params.append('failedOnly', 'true');
+      if (strict) params.append('strict', 'true');
       params.append('limit', PAGE_SIZE.toString());
       params.append('offset', offset.toString());
       return params.toString();
     },
-    [filters, debouncedSearch, dateRange?.from, dateRange?.to]
+    [filters, debouncedSearch, dateRange?.from, dateRange?.to, failedOnly, strict]
   );
 
   const isAuthReady = session.status === 'authenticated';
@@ -104,6 +110,8 @@ export function useTestsQuery({
       { ...filters, search: debouncedSearch },
       dateRange?.from,
       dateRange?.to,
+      failedOnly,
+      strict,
     ],
     queryFn: async ({ pageParam }) => {
       const res = await fetch(withBase(`/api/tests?${buildQueryParams(pageParam as number)}`), {
