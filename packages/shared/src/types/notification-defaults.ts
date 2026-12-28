@@ -17,10 +17,7 @@ const slackEventHasFailures: SlackBlock[] = [
   { type: 'context', text: 'Report #{{displayNumber}} · {{timestamp}}' },
   {
     type: 'actions',
-    buttons: [
-      { label: 'View report', url: '{{reportUrl}}' },
-      { label: 'Diff', url: '{{compareUrl}}' },
-    ],
+    buttons: [{ label: 'View report', url: '{{reportUrl}}' }],
   },
 ];
 
@@ -35,10 +32,7 @@ const slackEventPassRateBelow100: SlackBlock[] = [
   { type: 'context', text: 'Report #{{displayNumber}} · {{timestamp}}' },
   {
     type: 'actions',
-    buttons: [
-      { label: 'View report', url: '{{reportUrl}}' },
-      { label: 'Diff', url: '{{compareUrl}}' },
-    ],
+    buttons: [{ label: 'View report', url: '{{reportUrl}}' }],
   },
 ];
 

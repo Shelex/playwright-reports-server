@@ -33,12 +33,13 @@ import { SendTestPanel } from './notifications/SendTestPanel';
 const EMPTY: NotificationsConfig = { enabled: false, channels: [] };
 
 export default function NotificationsConfiguration() {
-  const { data, isLoading } = useNotificationsConfig();
+  const { data, isLoading, isError, error, refetch } = useNotificationsConfig();
   const { data: siteConfig } = useConfig();
   const update = useUpdateNotificationsConfig();
+  const loaded = data !== undefined;
   const config = data ?? EMPTY;
   const hasCapability = useHasCapability();
-  const canEdit = hasCapability(CAPABILITIES.configNotifications);
+  const canEdit = hasCapability(CAPABILITIES.configNotifications) && loaded && !isError;
   const canTest = hasCapability(CAPABILITIES.testNotifications);
 
   const baseUrlMissing = !siteConfig?.serverBaseUrl?.trim();
@@ -51,28 +52,28 @@ export default function NotificationsConfiguration() {
     { channelId: string; rule?: NotificationRule } | undefined
   >(undefined);
 
-  const persist = (next: NotificationsConfig) => update.mutate({ body: next });
+  const persist = (next: NotificationsConfig) => update.mutateAsync({ body: next });
 
   const patchChannelRules = (
     channelId: string,
     fn: (rules: NotificationRule[]) => NotificationRule[]
   ) => {
-    if (!config.channels.some((c) => c.id === channelId)) return;
-    persist({
+    if (!config.channels.some((c) => c.id === channelId)) return Promise.resolve();
+    return persist({
       ...config,
       channels: config.channels.map((c) => (c.id === channelId ? { ...c, rules: fn(c.rules) } : c)),
-    });
+    }).catch(() => undefined);
   };
 
   const toggleEnabled = (enabled: boolean) => {
-    persist({ ...config, enabled });
+    void persist({ ...config, enabled }).catch(() => undefined);
   };
 
   const toggleChannelEnabled = (channel: NotificationChannel, enabled: boolean) => {
-    persist({
+    void persist({
       ...config,
       channels: config.channels.map((c) => (c.id === channel.id ? { ...c, enabled } : c)),
-    });
+    }).catch(() => undefined);
   };
 
   const openAdd = () => {
@@ -85,23 +86,31 @@ export default function NotificationsConfiguration() {
     setFormOpen(true);
   };
 
-  const handleSubmit = (next: NotificationChannel) => {
+  const handleSubmit = async (next: NotificationChannel) => {
     const exists = config.channels.some((c) => c.id === next.id);
     const channels = exists
       ? config.channels.map((c) => (c.id === next.id ? next : c))
       : [...config.channels, next];
-    persist({ ...config, channels });
-    setFormOpen(false);
-    setEditing(undefined);
+    try {
+      await persist({ ...config, channels });
+      setFormOpen(false);
+      setEditing(undefined);
+    } catch {
+      // Keep the dialog open so the draft is not lost.
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!pendingDelete) return;
-    persist({
-      ...config,
-      channels: config.channels.filter((c) => c.id !== pendingDelete.id),
-    });
-    setPendingDelete(undefined);
+    try {
+      await persist({
+        ...config,
+        channels: config.channels.filter((c) => c.id !== pendingDelete.id),
+      });
+      setPendingDelete(undefined);
+    } catch {
+      // Keep the confirmation open if the save fails.
+    }
   };
 
   const openRuleAdd = (channelId: string) => setRuleEditor({ channelId });
@@ -109,22 +118,34 @@ export default function NotificationsConfiguration() {
     setRuleEditor({ channelId, rule });
   const closeRuleEditor = () => setRuleEditor(undefined);
 
-  const handleRuleSubmit = (next: NotificationRule) => {
+  const handleRuleSubmit = async (next: NotificationRule) => {
     if (!ruleEditor) return;
-    patchChannelRules(ruleEditor.channelId, (rules) =>
-      rules.some((r) => r.id === next.id)
-        ? rules.map((r) => (r.id === next.id ? next : r))
-        : [...rules, next]
-    );
-    closeRuleEditor();
+    try {
+      await persist({
+        ...config,
+        channels: config.channels.map((c) =>
+          c.id === ruleEditor.channelId
+            ? {
+                ...c,
+                rules: c.rules.some((r) => r.id === next.id)
+                  ? c.rules.map((r) => (r.id === next.id ? next : r))
+                  : [...c.rules, next],
+              }
+            : c
+        ),
+      });
+      closeRuleEditor();
+    } catch {
+      // Keep the dialog open so the draft is not lost.
+    }
   };
 
   const deleteRule = (channelId: string, ruleId: string) => {
-    patchChannelRules(channelId, (rules) => rules.filter((r) => r.id !== ruleId));
+    void patchChannelRules(channelId, (rules) => rules.filter((r) => r.id !== ruleId));
   };
 
   const toggleRuleEnabled = (channelId: string, ruleId: string, enabled: boolean) => {
-    patchChannelRules(channelId, (rules) =>
+    void patchChannelRules(channelId, (rules) =>
       rules.map((r) => (r.id === ruleId ? { ...r, enabled } : r))
     );
   };
@@ -183,6 +204,17 @@ export default function NotificationsConfiguration() {
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
           </div>
+        ) : isError || !loaded ? (
+          <div className="space-y-2 py-2">
+            <p className="text-sm text-danger">
+              Could not load notification settings
+              {error?.message ? `: ${error.message}` : '.'} Saving is disabled so the stored
+              configuration is not overwritten.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
         ) : config.channels.length === 0 ? (
           <p className="text-sm text-muted-foreground italic py-2">
             No channels configured. Add a Slack or webhook channel to start receiving notifications
@@ -220,6 +252,7 @@ export default function NotificationsConfiguration() {
         open={formOpen}
         channel={editing}
         baseUrlMissing={baseUrlMissing}
+        saving={update.isPending}
         onCancel={() => {
           setFormOpen(false);
           setEditing(undefined);
@@ -233,6 +266,7 @@ export default function NotificationsConfiguration() {
           rule={ruleEditor?.rule}
           channelType={channelForRuleEditor.type}
           channelId={channelForRuleEditor.id}
+          saving={update.isPending}
           onCancel={closeRuleEditor}
           onSubmit={handleRuleSubmit}
         />
@@ -251,7 +285,11 @@ export default function NotificationsConfiguration() {
             <Button variant="outline" onClick={() => setPendingDelete(undefined)}>
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleDelete}>
+            <Button
+              variant="destructive"
+              onClick={() => void handleDelete()}
+              disabled={update.isPending}
+            >
               <Trash2 className="h-4 w-4 mr-1" />
               Delete
             </Button>
@@ -461,8 +499,10 @@ function formatCondition(rule: NotificationRule): string {
         return 'When recovered to 100% pass';
       case 'recovered_no_hard_failures':
         return 'When hard failures resolved';
-      default:
-        return rule.condition;
+      case 'new_regressions':
+        return 'When new regressions open';
+      case 'resolved_regressions':
+        return 'When regressions resolve';
     }
   }
   const cadence = typeof rule.cadence === 'string' ? rule.cadence : `cron ${rule.cadence.cron}`;

@@ -42,8 +42,9 @@ interface RuleFormDialogProps {
   rule?: NotificationRule;
   channelType: ChannelType;
   channelId: string;
+  saving?: boolean;
   onCancel: () => void;
-  onSubmit: (rule: NotificationRule) => void;
+  onSubmit: (rule: NotificationRule) => void | Promise<void>;
 }
 
 const EVENT_CONDITION_LABELS: Record<EventCondition, string> = {
@@ -89,6 +90,7 @@ export function RuleFormDialog({
   rule,
   channelType,
   channelId,
+  saving,
   onCancel,
   onSubmit,
 }: Readonly<RuleFormDialogProps>) {
@@ -149,8 +151,13 @@ export function RuleFormDialog({
     return sampleScheduleContext(draft.condition);
   }, [draft]);
 
+  const cronInvalid =
+    draft.kind === 'schedule' &&
+    typeof draft.cadence === 'object' &&
+    !isPlausibleCron(draft.cadence.cron);
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onCancel()}>
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit rule' : 'Add rule'}</DialogTitle>
@@ -254,14 +261,46 @@ export function RuleFormDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
-          <Button onClick={() => onSubmit(draft)}>{isEdit ? 'Save' : 'Add'}</Button>
+          <Button onClick={() => void onSubmit(draft)} disabled={saving || cronInvalid}>
+            {saving ? 'Saving…' : isEdit ? 'Save' : 'Add'}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
+}
+
+function isPlausibleCron(expression: string): boolean {
+  const fields = expression.trim().split(/\s+/);
+  if (fields.length !== 5 || !/^[\d*/,\- ]+$/.test(expression)) return false;
+  const ranges: Array<[number, number]> = [
+    [0, 59],
+    [0, 23],
+    [1, 31],
+    [1, 12],
+    [0, 7],
+  ];
+  return fields.every((field, index) =>
+    cronFieldInRange(field, ranges[index][0], ranges[index][1])
+  );
+}
+
+function cronFieldInRange(field: string, min: number, max: number): boolean {
+  if (field === '*') return true;
+  return field.split(',').every((part) => {
+    const [range, step] = part.split('/');
+    if (step !== undefined && (!/^\d+$/.test(step) || Number(step) < 1)) return false;
+    if (range === '*') return true;
+    const [startRaw, endRaw] = range.split('-');
+    const start = Number(startRaw);
+    const end = endRaw === undefined ? start : Number(endRaw);
+    return (
+      Number.isInteger(start) && Number.isInteger(end) && start >= min && end <= max && start <= end
+    );
+  });
 }
 
 function isSameTemplate(a: NotificationRule['template'], b: NotificationRule['template']): boolean {

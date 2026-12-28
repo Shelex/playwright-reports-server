@@ -30,7 +30,7 @@ A channel can have any number of rules. Each rule is one of two kinds (for now).
 
 | Field | Meaning |
 |-------|---------|
-| **Condition** | `always`, `has_failures`, `pass_rate_below_100`, `recovered_to_clean`, `recovered_no_hard_failures` |
+| **Condition** | `always`, `has_failures`, `pass_rate_below_100`, `recovered_to_clean`, `recovered_no_hard_failures`, `new_regressions`, `resolved_regressions` |
 | **Project filter** | `all`, single project name, or regex pattern |
 | **Template** | Per-rule override (Slack blocks or webhook JSON body) |
 
@@ -40,6 +40,8 @@ Conditions explained:
 - `pass_rate_below_100` - any failed **or** flaky
 - `recovered_to_clean` - previous report had failures or flakes, this one has none (full recovery)
 - `recovered_no_hard_failures` - previous had hard failures, this one has none (if test retried and is flaky, but still passes - that would be our little secret *wink*)
+- `new_regressions` - at least one regression opened in this report
+- `resolved_regressions` - at least one regression resolved in this report
 
 **De-dup**: within a single channel, only the **first matching rule per report** fires. Subsequent matches are logged with `skipReason=duplicate`. So order matters - put the most-specific rules first.
 

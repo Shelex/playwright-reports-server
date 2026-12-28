@@ -586,11 +586,9 @@ export class ReportDatabase {
   }
 
   public onCreated(report: ReportHistory) {
-    const reportWithDisplayNumber = {
-      ...report,
-      displayNumber: report.displayNumber ?? this.getNextDisplayNumber(),
-    };
-    this.insertReport(reportWithDisplayNumber);
+    // Mutate the caller's object so later notification dispatch sees the number.
+    report.displayNumber = report.displayNumber ?? this.getNextDisplayNumber();
+    this.insertReport(report);
     dataEvents.emitChanged('report');
   }
 

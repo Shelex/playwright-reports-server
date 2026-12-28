@@ -6,7 +6,7 @@ import {
   type SlackChannelConfig,
   type WebhookChannelConfig,
 } from '@playwright-reports/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,13 +31,16 @@ interface ChannelFormDialogProps {
   open: boolean;
   channel?: NotificationChannel;
   baseUrlMissing?: boolean;
+  saving?: boolean;
   onCancel: () => void;
-  onSubmit: (next: NotificationChannel) => void;
+  onSubmit: (next: NotificationChannel) => void | Promise<void>;
 }
 
 interface HeaderRow {
+  id: string;
   key: string;
   value: string;
+  originalKey?: string;
 }
 
 interface StoredSecretFlags {
@@ -99,9 +102,35 @@ function clearStoredSecrets(
   };
 }
 
+function rowsFromHeaders(headers: Record<string, string> | undefined): HeaderRow[] {
+  if (!headers) return [];
+  return Object.entries(headers).map(([key, value]) => ({
+    id: crypto.randomUUID(),
+    key,
+    value,
+    originalKey: key,
+  }));
+}
+
+function headersFromRows(
+  rows: HeaderRow[],
+  storedHeaderKeys: Set<string>
+): Record<string, string> | undefined {
+  const headers: Record<string, string> = {};
+  for (const row of rows) {
+    const key = row.key.trim();
+    if (!key) continue;
+    const storedName = row.originalKey;
+    const keepStored = !!storedName && storedHeaderKeys.has(storedName) && row.value === '';
+    headers[key] = keepStored ? SECRET_MASK : row.value;
+  }
+  return Object.keys(headers).length > 0 ? headers : undefined;
+}
+
 function restoreStoredSecrets(
   draft: NotificationChannel,
-  flags: StoredSecretFlags
+  flags: StoredSecretFlags,
+  headerRows: HeaderRow[]
 ): NotificationChannel {
   if (draft.type === 'slack') {
     const cfg = draft.config as SlackChannelConfig;
@@ -113,29 +142,25 @@ function restoreStoredSecrets(
     };
   }
   const cfg = draft.config as WebhookChannelConfig;
-  const headers = cfg.headers
-    ? Object.fromEntries(
-        Object.entries(cfg.headers).map(([k, v]) => [
-          k,
-          flags.headerKeys.has(k) && v === '' ? SECRET_MASK : v,
-        ])
-      )
-    : undefined;
   return {
     ...draft,
     config: {
       url: flags.url && cfg.url === '' ? SECRET_MASK : cfg.url,
-      headers,
+      headers: headersFromRows(headerRows, flags.headerKeys),
       secretHmacKey:
         flags.hmacKey && (cfg.secretHmacKey ?? '') === '' ? SECRET_MASK : cfg.secretHmacKey,
     },
   };
 }
 
+function defaultChannelName(type: 'slack' | 'webhook'): string {
+  return type === 'slack' ? 'Slack' : 'Webhook';
+}
+
 function buildNewChannel(type: 'slack' | 'webhook'): NotificationChannel {
   const base = {
     id: crypto.randomUUID(),
-    name: type === 'slack' ? 'Slack' : 'Webhook',
+    name: defaultChannelName(type),
     enabled: true,
     rules: [],
   };
@@ -153,10 +178,20 @@ function buildNewChannel(type: 'slack' | 'webhook'): NotificationChannel {
   };
 }
 
+function isHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function ChannelFormDialog({
   open,
   channel,
   baseUrlMissing,
+  saving,
   onCancel,
   onSubmit,
 }: Readonly<ChannelFormDialogProps>) {
@@ -170,35 +205,48 @@ export function ChannelFormDialog({
     detectStoredSecrets(channel)
   );
 
+  const [headerRows, setHeaderRows] = useState<HeaderRow[]>(() => {
+    const cleared = clearStoredSecrets(channel);
+    if (cleared?.type !== 'webhook') return [];
+    return rowsFromHeaders((cleared.config as WebhookChannelConfig).headers);
+  });
+
   useEffect(() => {
     if (open) {
-      setDraft(clearStoredSecrets(channel) ?? buildNewChannel('slack'));
+      const next = clearStoredSecrets(channel) ?? buildNewChannel('slack');
+      setDraft(next);
       setStoredFlags(detectStoredSecrets(channel));
+      setHeaderRows(
+        next.type === 'webhook'
+          ? rowsFromHeaders((next.config as WebhookChannelConfig).headers)
+          : []
+      );
     }
   }, [open, channel]);
 
   const handleTypeChange = (next: 'slack' | 'webhook') => {
     if (next === draft.type) return;
+    const previousDefault = defaultChannelName(draft.type);
+    const name =
+      !draft.name.trim() || draft.name === previousDefault ? defaultChannelName(next) : draft.name;
     if (next === 'slack') {
       setDraft({
         ...draft,
+        name,
         type: 'slack',
         config: { webhookUrl: '' },
       });
+      setHeaderRows([]);
     } else {
       setDraft({
         ...draft,
+        name,
         type: 'webhook',
         config: { url: '' },
       });
+      setHeaderRows([]);
     }
   };
-
-  const headerRows: HeaderRow[] = useMemo(() => {
-    if (draft.type !== 'webhook') return [];
-    const cfg = draft.config as WebhookChannelConfig;
-    return cfg.headers ? Object.entries(cfg.headers).map(([key, value]) => ({ key, value })) : [];
-  }, [draft]);
 
   const updateConfig = (patch: Partial<SlackChannelConfig & WebhookChannelConfig>) => {
     setDraft({
@@ -207,33 +255,28 @@ export function ChannelFormDialog({
     } as NotificationChannel);
   };
 
-  const setHeaders = (rows: HeaderRow[]) => {
-    if (draft.type !== 'webhook') return;
-    const cfg = draft.config as WebhookChannelConfig;
-    const headers: Record<string, string> = {};
-    for (const { key, value } of rows) {
-      if (key.trim()) headers[key.trim()] = value;
-    }
-    setDraft({
-      ...draft,
-      config: { ...cfg, headers: Object.keys(headers).length > 0 ? headers : undefined },
-    });
-  };
-
   const slackConfig = draft.type === 'slack' ? (draft.config as SlackChannelConfig) : null;
   const webhookConfig = draft.type === 'webhook' ? (draft.config as WebhookChannelConfig) : null;
 
   const slackUrlFilled =
-    !!slackConfig && (!!slackConfig.webhookUrl.trim() || storedFlags.webhookUrl);
-  const webhookUrlFilled = !!webhookConfig && (!!webhookConfig.url.trim() || storedFlags.url);
-  const canSubmit = !!draft.name.trim() && (slackUrlFilled || webhookUrlFilled);
+    !!slackConfig &&
+    ((!!slackConfig.webhookUrl.trim() && isHttpUrl(slackConfig.webhookUrl.trim())) ||
+      (storedFlags.webhookUrl && slackConfig.webhookUrl.trim() === ''));
+  const webhookUrlFilled =
+    !!webhookConfig &&
+    ((!!webhookConfig.url.trim() && isHttpUrl(webhookConfig.url.trim())) ||
+      (storedFlags.url && webhookConfig.url.trim() === ''));
+  const hmacValue = webhookConfig?.secretHmacKey ?? '';
+  const hmacOk = !webhookConfig || hmacValue === '' || hmacValue.length >= 8 || storedFlags.hmacKey;
+  const canSubmit =
+    !!draft.name.trim() && (slackUrlFilled || webhookUrlFilled) && hmacOk && !saving;
 
   const handleSave = () => {
-    onSubmit(restoreStoredSecrets(draft, storedFlags));
+    void onSubmit(restoreStoredSecrets(draft, storedFlags, headerRows));
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !saving && onCancel()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit channel' : 'Add channel'}</DialogTitle>
@@ -339,7 +382,7 @@ export function ChannelFormDialog({
                 <HeaderEditor
                   rows={headerRows}
                   storedHeaderKeys={storedFlags.headerKeys}
-                  onChange={setHeaders}
+                  onChange={setHeaderRows}
                 />
               </div>
 
@@ -358,7 +401,7 @@ export function ChannelFormDialog({
                 <p className="text-xs text-muted-foreground">
                   When set, requests carry{' '}
                   <code className="text-foreground">X-PWRS-Signature: sha256=…</code> computed over
-                  the request body.
+                  the request body. Minimum 8 characters.
                 </p>
               </div>
             </>
@@ -366,11 +409,11 @@ export function ChannelFormDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel} disabled={saving}>
             Cancel
           </Button>
           <Button onClick={handleSave} disabled={!canSubmit}>
-            {isEdit ? 'Save' : 'Add'}
+            {saving ? 'Saving…' : isEdit ? 'Save' : 'Add'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -389,7 +432,7 @@ function HeaderEditor({ rows, storedHeaderKeys, onChange }: Readonly<HeaderEdito
     onChange(rows.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
   };
   const removeRow = (idx: number) => onChange(rows.filter((_, i) => i !== idx));
-  const addRow = () => onChange([...rows, { key: '', value: '' }]);
+  const addRow = () => onChange([...rows, { id: crypto.randomUUID(), key: '', value: '' }]);
 
   return (
     <div className="space-y-2">
@@ -397,10 +440,9 @@ function HeaderEditor({ rows, storedHeaderKeys, onChange }: Readonly<HeaderEdito
         <p className="text-xs text-muted-foreground italic">No custom headers.</p>
       )}
       {rows.map((row, idx) => {
-        const stored = storedHeaderKeys.has(row.key);
+        const stored = !!(row.originalKey && storedHeaderKeys.has(row.originalKey));
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: stable in-place editing
-          <div key={idx} className="flex gap-2">
+          <div key={row.id} className="flex gap-2">
             <Input
               value={row.key}
               onChange={(e) => updateRow(idx, { key: e.target.value })}

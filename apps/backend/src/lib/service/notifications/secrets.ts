@@ -24,15 +24,40 @@ function maskHeaders(
   if (!headers) return undefined;
   const masked: Record<string, string> = {};
   for (const [name, value] of Object.entries(headers)) {
-    const lower = name.toLowerCase();
-    const isSensitive =
-      lower === 'authorization' ||
-      lower === 'x-api-key' ||
-      lower.endsWith('-token') ||
-      lower.endsWith('-secret');
-    masked[name] = isSensitive ? maskOpaque(value) : value;
+    masked[name] = maskOpaque(value);
   }
   return masked;
+}
+
+function restoreMaskedHeaders(
+  incoming: Record<string, string> | undefined,
+  stored: Record<string, string> | undefined
+): Record<string, string> | undefined {
+  if (!incoming) return undefined;
+  const headers = { ...incoming };
+  if (!stored) return headers;
+
+  const claimed = new Set<string>();
+  for (const [name, value] of Object.entries(headers)) {
+    if (isOpaqueMaskSentinel(value) && stored[name] !== undefined) {
+      headers[name] = stored[name];
+      claimed.add(name);
+    }
+  }
+
+  const leftoverStored = Object.keys(stored).filter(
+    (name) => !(name in incoming) && !claimed.has(name)
+  );
+  const leftoverIncoming = Object.keys(headers).filter(
+    (name) => isOpaqueMaskSentinel(headers[name]) && stored[name] === undefined
+  );
+  if (leftoverIncoming.length > 0 && leftoverIncoming.length === leftoverStored.length) {
+    leftoverIncoming.forEach((name, index) => {
+      headers[name] = stored[leftoverStored[index]];
+    });
+  }
+
+  return headers;
 }
 
 function maskChannel(channel: NotificationChannel): NotificationChannel {
@@ -86,17 +111,11 @@ export function mergeWithStored(
     if (channel.type === 'webhook' && prior.type === 'webhook') {
       const next = channel.config as WebhookChannelConfig;
       const prev = prior.config as WebhookChannelConfig;
-      const headers = next.headers ? { ...next.headers } : undefined;
-      if (headers && prev.headers) {
-        for (const [k, v] of Object.entries(headers)) {
-          if (isOpaqueMaskSentinel(v) && prev.headers[k]) headers[k] = prev.headers[k];
-        }
-      }
       return {
         ...channel,
         config: {
           url: isUrlMaskSentinel(next.url) ? prev.url : next.url,
-          headers,
+          headers: restoreMaskedHeaders(next.headers, prev.headers),
           secretHmacKey:
             next.secretHmacKey && isOpaqueMaskSentinel(next.secretHmacKey)
               ? prev.secretHmacKey
