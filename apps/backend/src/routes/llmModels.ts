@@ -251,6 +251,9 @@ export async function registerLlmModelsRoutes(fastify: FastifyInstance) {
         }
         llmModelsDb.setPrimary(request.params.id);
         await applyPrimaryModel();
+        // Tasks queued while no model was configured sit until something kicks
+        // the processor. Setting the primary is that moment.
+        llmAnalysisQueue.notifyConfigChanged();
         return toLlmModel(llmModelsDb.get(request.params.id) as LlmModelRow);
       }
     );

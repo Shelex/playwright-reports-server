@@ -1,11 +1,22 @@
-import { type LlmTaskRow, llmGroupsDb, llmModelsDb, llmTasksDb } from '../../service/db/index.js';
+import {
+  type LlmModelRow,
+  type LlmTaskRow,
+  llmGroupsDb,
+  llmModelsDb,
+  llmTasksDb,
+} from '../../service/db/index.js';
 import type { ClaimCandidate } from '../../service/db/llmTasks.sqlite.js';
 import { llmTaskEvents } from '../../service/llmTaskEvents.js';
 import { circuitFor } from '../circuitBreaker.js';
 import { llmService } from '../index.js';
 import { type GateReservation, modelGate, reservationStore } from '../modelGate.js';
-import { anyModelCircuitAvailable, isLlmFeatureEnabled, resolveGates } from '../registry.js';
-import { resolveOneShotModelRow } from '../routing/index.js';
+import {
+  anyModelCircuitAvailable,
+  isFallbackChainEnabled,
+  isLlmFeatureEnabled,
+  resolveGates,
+} from '../registry.js';
+import { resolveOneShotModelRow, resolveRouting } from '../routing/index.js';
 import { registerRunningTask, runWithTaskSignal, unregisterRunningTask } from '../taskSignal.js';
 import { LLMProviderError } from '../types/index.js';
 import { processProjectSummary } from './tasks/projectSummary.js';
@@ -135,8 +146,35 @@ class LlmAnalysisQueue {
     return true;
   }
 
+  /**
+   * Model whose circuit and gate decide whether this task may start.
+   * `undefined` keeps the previous behavior for multi-role strategies and when
+   * no primary model is configured. A per-task model override does not fall
+   * back, matching sendViaModelRow.
+   */
+  private modelForStart(taskType: ClaimCandidate['type']): LlmModelRow | undefined {
+    const routing = resolveRouting(taskType);
+    if (routing.strategy !== 'one_shot') return undefined;
+    const preferred = resolveOneShotModelRow(taskType);
+    if (!preferred) return undefined;
+    const overrideId = routing.model?.modelId;
+    if (overrideId && preferred.id === overrideId) return preferred;
+    if (!circuitFor(preferred.id, preferred.label).isBlocking()) return preferred;
+    if (!isFallbackChainEnabled()) return preferred;
+    return (
+      llmModelsDb
+        .list()
+        .find(
+          (model) =>
+            model.enabled === 1 &&
+            model.id !== preferred.id &&
+            !circuitFor(model.id, model.label).isBlocking()
+        ) ?? preferred
+    );
+  }
+
   private decideStart(task: ClaimCandidate): { run: boolean; reservation?: GateSlot } {
-    const effective = resolveOneShotModelRow(task.type);
+    const effective = this.modelForStart(task.type);
     if (!effective) return { run: true };
     if (circuitFor(effective.id, effective.label).isBlocking()) return { run: false };
     const gates = resolveGates(effective);

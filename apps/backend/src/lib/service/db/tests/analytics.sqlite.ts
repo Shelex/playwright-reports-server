@@ -221,14 +221,30 @@ export class TestAnalyticsDatabase extends TestDbBase {
     // Raw SQL fragment is clearer here.
     return this.db
       .prepare(
-        `SELECT DISTINCT t.testId, t.fileId, t.project, tr.reportId
-         FROM test_runs tr
-         JOIN tests t ON tr.testId = t.testId AND tr.fileId = t.fileId AND tr.project = t.project
-         WHERE tr.failure_details IS NOT NULL
-           AND NOT EXISTS (
-             SELECT 1 FROM test_llm_analyses tla
-             WHERE tla.testId = tr.testId AND tla.fileId = tr.fileId AND tla.project = tr.project
-           )`
+        `SELECT testId, fileId, project, reportId FROM (
+           SELECT t.testId AS testId, t.fileId AS fileId, t.project AS project, tr.reportId AS reportId,
+             ROW_NUMBER() OVER (
+               PARTITION BY t.testId, t.fileId, t.project
+               ORDER BY tr.createdAt DESC, tr.reportId DESC
+             ) AS rn
+           FROM test_runs tr
+           JOIN tests t ON tr.testId = t.testId AND tr.fileId = t.fileId AND tr.project = t.project
+           WHERE tr.failure_details IS NOT NULL
+             AND NOT EXISTS (
+               SELECT 1 FROM test_llm_analyses tla
+               WHERE tla.testId = tr.testId AND tla.fileId = tr.fileId AND tla.project = tr.project
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM llm_tasks lt
+               WHERE lt.type = 'test_analysis'
+                 AND lt.parentTaskId IS NULL
+                 AND lt.testId = tr.testId
+                 AND lt.fileId = tr.fileId
+                 AND lt.project = tr.project
+                 AND lt.status IN ('queued', 'processing')
+             )
+         ) ranked
+         WHERE rn = 1`
       )
       .all() as Array<{ testId: string; fileId: string; project: string; reportId: string }>;
   }

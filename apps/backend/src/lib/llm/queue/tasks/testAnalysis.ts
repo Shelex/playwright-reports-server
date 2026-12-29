@@ -38,7 +38,7 @@ import { loadTraceArtifacts, resolveBaseline } from '../../../service/traceBasel
 import { llmService } from '../../index.js';
 import type { FailureDetailsForPrompt } from '../../prompts/index.js';
 import { buildTestFailureSegments, renderSegmentsForDebug } from '../../prompts/index.js';
-import { runRoutedTask } from '../../routing/index.js';
+import { promptFitModel, runRoutedTask } from '../../routing/index.js';
 import { extractTestAnalysisFromMarkdown } from '../../testAnalysis.js';
 import type { PromptImage, SegmentedPrompt } from '../../types/index.js';
 import { resolveScreenshotModel, transcribeScreenshots } from '../../visionTranscribe.js';
@@ -85,12 +85,11 @@ async function resolveTestFailureContext(
   project: string,
   reportId: string
 ): Promise<ResolvedTestContext | { error: string }> {
+  // History stays on the latest runs. The failure itself must come from the
+  // requested report: getTestRuns is capped at 50, and falling back to another
+  // run stored that run's error against this report.
   const runs = testDb.getTestRuns(testId, fileId, project);
-  const failedRun =
-    runs.find((r) => r.failureDetails && r.reportId === reportId) ||
-    runs.find((r) => r.failureDetails) ||
-    runs.find((r) => r.reportId === reportId) ||
-    runs[0];
+  const failedRun = testDb.getTestRunForReport(testId, fileId, project, reportId);
 
   let details: FailureDetailsForPrompt;
 
@@ -235,7 +234,8 @@ async function buildTestAnalysisPrompt(
   }
   const { prompt: segmentedPrompt, log: fitLog } = await fitToContextWindow(
     builtPrompt,
-    OUTPUT_RESERVE_TOKENS_BY_TASK.testAnalysis
+    OUTPUT_RESERVE_TOKENS_BY_TASK.testAnalysis,
+    promptFitModel('test_analysis')
   );
   const debugPrompt = renderSegmentsForDebug(segmentedPrompt);
 

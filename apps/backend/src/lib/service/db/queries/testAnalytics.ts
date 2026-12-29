@@ -621,7 +621,9 @@ export function getFailedTestRunsInWindow(
 
   conditions.push('tr.createdAt >= ?');
   params.push(from);
-  conditions.push('tr.createdAt < ?');
+  // Inclusive: test runs share their report's timestamp, and callers pass that
+  // timestamp as `to`. An exclusive bound dropped the newest report's failures.
+  conditions.push('tr.createdAt <= ?');
   params.push(to);
 
   if (project && project !== 'all') {

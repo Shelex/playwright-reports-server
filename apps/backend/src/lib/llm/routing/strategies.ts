@@ -10,7 +10,11 @@ import {
   buildSynthesizerPrompt,
 } from '../prompts/routing.js';
 import { fitToContextWindow, SAFETY_MARGIN_TOKENS } from '../queue/tasks/promptFitting.js';
-import { type FallbackSendResult, sendWithFallback } from '../registry.js';
+import {
+  type FallbackSendResult,
+  modelRowToProviderConfig,
+  sendWithFallback,
+} from '../registry.js';
 import type { LLMResponse, SegmentedPrompt } from '../types/index.js';
 import {
   buildFallbackHooks,
@@ -20,12 +24,18 @@ import {
   fitFinal,
   parseFirstJson,
   RESERVE,
+  type ResolvedRole,
   resolveRole,
   resolveRoles,
   runAuthors,
   SCORE_RESERVE,
   type Usage,
 } from './shared.js';
+
+function fitModelForRole(role: ResolvedRole) {
+  return role.isPrimary ? undefined : modelRowToProviderConfig(role.row);
+}
+
 import { verifyDraft } from './verify.js';
 
 const SCORE_TIE_EPSILON = 0.05;
@@ -55,7 +65,8 @@ export async function runFusion(
     try {
       const { prompt: fitted } = await fitToContextWindow(
         buildSynthesizerPrompt(prompt, drafts, configCache.config?.llm?.customSynthesizerPrompt),
-        RESERVE[taskType]
+        RESERVE[taskType],
+        fitModelForRole(synth)
       );
       const resp = await callRole(taskId, taskType, 'synthesizer', synth, fitted);
       return fitFinal(resp, [...usages, resp.usage], synth.row.baseUrl);
@@ -96,7 +107,8 @@ export async function runCouncil(
           taskType,
           customJudge
         ),
-        SCORE_RESERVE
+        SCORE_RESERVE,
+        fitModelForRole(j)
       );
       const resp = await callRole(taskId, taskType, 'judge', j, judgePrompt);
       return { resp, order, judgeModel: j.row.model };
@@ -265,7 +277,8 @@ export async function runCascade(
             taskType,
             configCache.config?.llm?.customScorerPrompt
           ),
-          SCORE_RESERVE
+          SCORE_RESERVE,
+          fitModelForRole(scorer)
         );
         const sResp = await callRole(taskId, taskType, 'scorer', scorer, sp);
         usages.push(sResp.usage);
@@ -330,7 +343,11 @@ export async function runSelfRefine(
         mode === 'escalate'
           ? buildReanswerPrompt(prompt, critique.content) // re-answer has no draft; the revise prompt doesn't fit
           : buildRevisePrompt(prompt, draft.content, critique.content, custom);
-      const { prompt: fitted } = await fitToContextWindow(revisePrompt, RESERVE[taskType]);
+      const { prompt: fitted } = await fitToContextWindow(
+        revisePrompt,
+        RESERVE[taskType],
+        fitModelForRole(reviser)
+      );
       const revised = await callRole(taskId, taskType, 'reviser', reviser, fitted);
       usages.push(revised.usage);
       draft = revised;
