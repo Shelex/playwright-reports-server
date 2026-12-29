@@ -1,4 +1,4 @@
-import { CliHttpError } from '../client.js';
+import { authHeadersForUrl, CliHttpError } from '../client.js';
 import { resolveConfig } from '../config.js';
 import { emitJson } from '../format.js';
 
@@ -9,24 +9,32 @@ interface AttachmentOpts {
 }
 
 /**
+ * Resolve a server-relative path or absolute URL against the configured server.
+ * Protocol-relative URLs (`//host/path`) are treated as absolute.
+ */
+export function resolveAttachmentUrl(input: string, server: string): string {
+  if (/^https?:\/\//i.test(input) || input.startsWith('//')) {
+    return new URL(input, server).toString();
+  }
+  return new URL(input.startsWith('/') ? input : `/${input}`, server).toString();
+}
+
+/**
  * Fetch an attachment (or any server-relative URL) with Bearer auth.
  *
  * Default emits `{ url, status, contentType, bytes }`
  * Server-relative paths (`/api/serve/...`) are resolved against the configured
- * server. Absolute URLs are used as-is.
+ * server. Absolute URLs are used as-is. The API token is sent only when the
+ * resolved URL has the same origin as the configured server.
  */
 export async function runAttachment(input: string, opts: AttachmentOpts = {}): Promise<void> {
   if (!input) {
     throw new Error('Usage: pwrs-cli attachment <url|/api/serve/...> [--inline]');
   }
   const config = resolveConfig();
-  const url =
-    input.startsWith('http://') || input.startsWith('https://')
-      ? input
-      : new URL(input.startsWith('/') ? input : `/${input}`, config.server).toString();
+  const url = resolveAttachmentUrl(input, config.server);
 
-  const headers: Record<string, string> = {};
-  if (config.token) headers.Authorization = `Bearer ${config.token}`;
+  const headers = authHeadersForUrl(config, url);
   const method = opts.inline ? 'GET' : 'HEAD';
   const response = await fetch(url, { headers, method });
   const contentType = response.headers.get('content-type') ?? 'application/octet-stream';

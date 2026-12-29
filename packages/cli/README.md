@@ -45,7 +45,7 @@ Equivalent env vars (override the saved config):
 - `PWRS_SERVER_URL`
 - `PWRS_API_TOKEN`
 
-Saved to `~/.config/pwrs-cli/config.json`. Tokens are masked in `config get` output. The CLI sends `Authorization: Bearer <token>` - the same scheme the reporter package uses.
+Saved to `~/.config/pwrs-cli/config.json`. Tokens are masked in `config get` output. The CLI sends `Authorization: Bearer <token>` - the same scheme the reporter package uses. `pwrs-cli attachment` sends that header only when the URL is on the configured server's origin.
 
 ## Commands
 
