@@ -295,13 +295,14 @@ export async function registerReportRoutes(fastify: FastifyInstance) {
                 /screenshot/i.test(attachment.name)
             );
             if (shot) {
-              const file = await storage.readFile(`${params.id}/${shot.path}`, shot.contentType);
-              if (file) {
-                card.screenshot = {
+              card.loadScreenshot = async () => {
+                const file = await storage.readFile(`${params.id}/${shot.path}`, shot.contentType);
+                if (!file) return undefined;
+                return {
                   data: await streamToBuffer(file.body),
                   contentType: shot.contentType,
                 };
-              }
+              };
             }
           }
 

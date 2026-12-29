@@ -38,9 +38,10 @@ export class TestAnalyticsDatabase extends TestDbBase {
   public getFailedTestRunsInWindow(
     project: string | undefined,
     from: string,
-    to: string
+    to: string,
+    reportId?: string
   ): TestRunRow[] {
-    return testQueries.getFailedTestRunsInWindow(this.db, project, from, to);
+    return testQueries.getFailedTestRunsInWindow(this.db, project, from, to, reportId);
   }
   public getTopFailingTestsInWindow(
     project: string | undefined,
