@@ -16,6 +16,24 @@ interface FindOpts {
   limit: number;
 }
 
+interface TestsPage {
+  data?: TestSummary[];
+  total?: number;
+}
+
+/** `/api/tests` returns `{ data, total }` beside `success`. A bare array is also accepted. */
+function readTestsPage(payload: TestsPage | TestSummary[]): {
+  tests: TestSummary[];
+  total: number;
+} {
+  if (Array.isArray(payload)) {
+    return { tests: payload, total: payload.length };
+  }
+  const tests = payload.data ?? [];
+  const total = typeof payload.total === 'number' ? payload.total : tests.length;
+  return { tests, total };
+}
+
 interface BriefOpts {
   project?: string;
 }
@@ -43,11 +61,7 @@ export async function runTestFind(query: string, opts: FindOpts): Promise<void> 
       slim: '1',
     }
   );
-  const tests = Array.isArray(data) ? data : ((data as { data?: TestSummary[] }).data ?? []);
-  const total =
-    typeof (data as { total?: number }).total === 'number'
-      ? (data as { total: number }).total
-      : tests.length;
+  const { tests, total } = readTestsPage(data);
   const matches = tests.slice(0, opts.limit);
   emitJson({
     total,
@@ -258,7 +272,7 @@ export async function runTestFromFile(spec: string, opts: FromFileOpts): Promise
       slim: '1',
     }
   );
-  const tests = Array.isArray(data) ? data : ((data as { data?: TestSummary[] }).data ?? []);
+  const { tests } = readTestsPage(data);
   let candidates = tests.filter(
     (t) => t.filePath?.includes(filePath) || t.filePath?.endsWith(basename)
   );
@@ -418,11 +432,8 @@ export async function runTestSearch(opts: SearchOpts): Promise<void> {
       slim: '1',
     }
   );
-  const tests = Array.isArray(data) ? data : ((data as { data?: TestSummary[] }).data ?? []);
-  const total =
-    typeof (data as { total?: number }).total === 'number'
-      ? (data as { total: number }).total
-      : tests.length;
+  const { tests, total } = readTestsPage(data);
+  const offset = opts.offset ?? 0;
   emitJson({
     window: {
       project: opts.project,
@@ -437,7 +448,7 @@ export async function runTestSearch(opts: SearchOpts): Promise<void> {
     total,
     appliedLimit: limit,
     limitClamped,
-    hasMore: total > tests.slice(0, limit).length,
+    hasMore: total > offset + tests.slice(0, limit).length,
     matches: tests.slice(0, limit).map((t) => ({
       testId: t.testId,
       fileId: t.fileId,

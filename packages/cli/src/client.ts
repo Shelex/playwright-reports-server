@@ -18,6 +18,42 @@ export interface ApiEnvelope<T> {
   error?: string;
 }
 
+const ENVELOPE_META_KEYS = new Set(['success', 'error']);
+
+/**
+ * Unwrap `{ success, data }` when `data` is the only payload. Keep the
+ * envelope when siblings such as `total` sit next to `data` (`/api/tests`).
+ */
+export function unwrapApiPayload<T>(parsed: unknown): T {
+  if (!parsed || typeof parsed !== 'object' || !('data' in parsed)) {
+    return parsed as T;
+  }
+  const record = parsed as Record<string, unknown>;
+  const hasSiblingPayload = Object.keys(record).some(
+    (key) => key !== 'data' && !ENVELOPE_META_KEYS.has(key)
+  );
+  if (hasSiblingPayload) {
+    return parsed as T;
+  }
+  return record.data as T;
+}
+
+/**
+ * Bearer auth for requests that target the configured server. Other origins
+ * get no Authorization header so a caller-supplied URL cannot collect the token.
+ */
+export function authHeadersForUrl(config: ResolvedConfig, url: string): Record<string, string> {
+  if (!config.token) return {};
+  try {
+    if (new URL(url).origin === new URL(config.server).origin) {
+      return { Authorization: `Bearer ${config.token}` };
+    }
+  } catch {
+    return {};
+  }
+  return {};
+}
+
 /**
  * Minimal HTTP client. Speaks the server's `{ success, data }` envelope and
  * unwraps it so callers get the inner payload. Bearer auth uses the same
@@ -29,8 +65,10 @@ export async function apiGet<T>(
   query: Record<string, string | number | undefined> = {}
 ): Promise<T> {
   const url = buildUrl(config.server, path, query);
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (config.token) headers.Authorization = `Bearer ${config.token}`;
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...authHeadersForUrl(config, url),
+  };
 
   const response = await fetch(url, { headers });
   const text = await response.text();
@@ -57,10 +95,7 @@ export async function apiGet<T>(
       url
     );
   }
-  if (parsed && typeof parsed === 'object' && 'data' in parsed) {
-    return (parsed as ApiEnvelope<T>).data as T;
-  }
-  return parsed as T;
+  return unwrapApiPayload<T>(parsed);
 }
 
 function buildUrl(
@@ -86,8 +121,8 @@ async function apiSend<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
+    ...authHeadersForUrl(config, url),
   };
-  if (config.token) headers.Authorization = `Bearer ${config.token}`;
 
   const response = await fetch(url, {
     method,
@@ -121,10 +156,7 @@ async function apiSend<T>(
   if (!response.ok) {
     throw new CliHttpError(response.status, text, url);
   }
-  if (parsed && typeof parsed === 'object' && 'data' in parsed) {
-    return (parsed as ApiEnvelope<T>).data as T;
-  }
-  return parsed as T;
+  return unwrapApiPayload<T>(parsed);
 }
 
 export function apiPost<T>(config: ResolvedConfig, path: string, body: unknown): Promise<T> {
