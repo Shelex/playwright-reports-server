@@ -493,6 +493,7 @@ export default function ReportsTable({
         onPassRateChange={onPassRateChange}
         selectedProject={project}
         selectedTags={selectedTags}
+        selectedSearch={search}
         selectedDateRange={dateRange}
         selectedPassRate={passRate}
         actions={actions}

@@ -110,7 +110,10 @@ export function useReorderHome() {
       onMutate: async ({ body }) => {
         const orderedIds = body?.orderedIds ?? [];
         await queryClient.cancelQueries({ queryKey: HOME_KEY });
-        const previous = queryClient.getQueryData<QualityDashboardSnapshot[]>(HOME_KEY);
+        const cached = queryClient.getQueryData<
+          QualityDashboardSnapshot[] | ApiEnvelope<QualityDashboardSnapshot[]>
+        >(HOME_KEY);
+        const previous = Array.isArray(cached) ? cached : (cached?.data ?? undefined);
         if (previous) {
           const byId = new Map(previous.map((snapshot) => [snapshot.dashboard.id, snapshot]));
           const next: QualityDashboardSnapshot[] = [];
@@ -125,12 +128,21 @@ export function useReorderHome() {
           for (const snapshot of previous) {
             if (!seen.has(snapshot.dashboard.id)) next.push(snapshot);
           }
-          queryClient.setQueryData(HOME_KEY, next);
+          queryClient.setQueryData(
+            HOME_KEY,
+            Array.isArray(cached) ? next : { success: true, data: next }
+          );
         }
         return { previous };
       },
       onError: (error, _variables, context) => {
-        if (context?.previous) queryClient.setQueryData(HOME_KEY, context.previous);
+        if (context?.previous) {
+          const cached = queryClient.getQueryData(HOME_KEY);
+          queryClient.setQueryData(
+            HOME_KEY,
+            Array.isArray(cached) ? context.previous : { success: true, data: context.previous }
+          );
+        }
         toast.error(error.message);
       },
       onSettled: () => queryClient.invalidateQueries({ queryKey: QUALITY_KEY }),

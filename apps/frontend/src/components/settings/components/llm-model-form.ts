@@ -31,7 +31,7 @@ export const PROVIDERS: ProviderOption[] = [
     defaultBaseUrl: 'https://api.cursor.com',
     baseUrlPlaceholder: 'https://api.cursor.com',
     keyPlaceholder: 'crsr_...',
-    hint: 'Cursor Cloud Agents API: each request runs a short-lived agent, so expect 30-60s+ per analysis. Start with parallel requests = 1. Model = id from Import models (e.g. auto-smart); empty uses your Cursor default.',
+    hint: 'Cursor Cloud Agents API: each request runs a short-lived agent, so expect 30-60s+ per analysis. Start with parallel requests = 1. Model is required; use an id from Import models (e.g. auto-smart).',
   },
 ];
 

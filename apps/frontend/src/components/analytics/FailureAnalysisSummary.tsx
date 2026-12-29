@@ -168,7 +168,7 @@ export function FailureAnalysisSummary({
                 </Badge>
               )}
             </div>
-            <p className="text-sm text-muted-foreground">Based on the latest 20 runs</p>
+            <p className="text-sm text-muted-foreground">Based on the latest 20 reports</p>
           </div>
           {hasOngoingAnalysis
             ? ongoingButton

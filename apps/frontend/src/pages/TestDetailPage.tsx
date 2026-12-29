@@ -47,6 +47,7 @@ export default function TestDetailPage() {
   const detailUrl = `/api/test/${testId}/detail?project=${encodeURIComponent(project)}${strict ? '&strict=true' : ''}`;
   const { data, isLoading, error } = useQuery<ApiResponse<TestDetail>>(detailUrl, {
     dependencies: [testId, project, strict],
+    retry: false,
   });
 
   useEffect(() => {

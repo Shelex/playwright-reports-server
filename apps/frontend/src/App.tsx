@@ -83,6 +83,17 @@ function App() {
                       <Route path="/failures/clusters" element={<FailureClustersPage />} />
                       <Route path="/llm-queue" element={<LlmQueuePage />} />
                       <Route path="/settings" element={<SettingsPage />} />
+                      <Route
+                        path="*"
+                        element={
+                          <div className="space-y-3 py-12 text-center">
+                            <h1 className="text-2xl font-semibold">Page not found</h1>
+                            <p className="text-muted-foreground">
+                              That address does not match any page in this app.
+                            </p>
+                          </div>
+                        }
+                      />
                     </Routes>
                   </Suspense>
                 </Layout>

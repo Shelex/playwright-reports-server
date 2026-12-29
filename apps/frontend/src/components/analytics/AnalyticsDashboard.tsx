@@ -213,6 +213,17 @@ export default function AnalyticsDashboard() {
 
   const isLoading = isPending;
 
+  if (!isLoading && error) {
+    return (
+      <div className="w-full">
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <div className="text-destructive text-lg">Failed to load analytics.</div>
+          <div className="text-muted-foreground/80 text-sm mt-2">{error.message}</div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isLoading && !analyticsData) {
     return (
       <div className="w-full">

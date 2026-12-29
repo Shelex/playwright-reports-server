@@ -6,6 +6,16 @@ interface ApiErrorEnvelope {
   issues?: Array<{ message?: string }>;
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 export function extractResponseError(bodyText: string, status: number): string {
   if (!bodyText) return `Request failed (${status})`;
   try {

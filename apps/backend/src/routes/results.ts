@@ -73,8 +73,10 @@ export async function registerResultRoutes(fastify: FastifyInstance) {
       return projects;
     });
 
-    fastify.get('/api/result/tags', async (_request, reply) => {
-      const { result: tags, error } = await withError(service.getResultsTags());
+    fastify.get('/api/result/tags', async (request, reply) => {
+      const query = request.query as { project?: string };
+      const project = query.project && query.project !== 'all' ? query.project : undefined;
+      const { result: tags, error } = await withError(service.getResultsTags(project));
 
       if (error) {
         return reply.status(400).send({ error: error.message });

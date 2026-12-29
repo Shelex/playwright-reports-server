@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { CHART_COLORS } from '@/lib/chart-colors';
 import { formatDate } from '@/lib/date';
+import { formatCategoryName } from '@/lib/format';
 import { servedTestHref } from '@/lib/url';
 import { dotColor, outcomeBadge } from './test-detail-widgets';
 
@@ -64,7 +65,7 @@ function DurationTooltip({
       {p.failureCategory && (
         <div>
           <span className="text-muted-foreground">Failure: </span>
-          <span className="font-medium">{p.failureCategory}</span>
+          <span className="font-medium">{formatCategoryName(p.failureCategory)}</span>
         </div>
       )}
     </div>

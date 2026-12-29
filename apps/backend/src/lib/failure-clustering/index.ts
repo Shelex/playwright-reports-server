@@ -1,5 +1,4 @@
 import type { ClusterOptions, ClusterReport, FailureCluster } from '@playwright-reports/shared';
-import { env } from '../../config/env.js';
 import {
   clusterResolutionsDb,
   type RegressionSummary,
@@ -13,8 +12,6 @@ import { FAILED_OUTCOMES, type FailedTestRun, type TestMeta, testKey } from './t
 
 const CACHE_TTL_MS = 20_000;
 const CACHE_MAX_ENTRIES = 32;
-const DEFAULT_WINDOW_DAYS = Math.max(1, Math.floor(env.FAILURE_CLUSTER_WINDOW_DAYS));
-
 interface CacheEntry {
   expires: number;
   value: ClusterReport;
@@ -192,7 +189,7 @@ function makeReportUrlResolver(): ReportUrlLookup {
 
 function resolveWindow(opts: ClusterOptions): { from: string; to: string } {
   return {
-    from: opts.from ?? new Date(Date.now() - DEFAULT_WINDOW_DAYS * 86_400_000).toISOString(),
+    from: opts.from ?? new Date(0).toISOString(),
     to: opts.to ?? new Date(Date.now() + 60_000).toISOString(),
   };
 }

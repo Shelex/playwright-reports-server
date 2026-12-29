@@ -39,7 +39,9 @@ export function Layout({ children }: LayoutProps) {
     (data?: unknown) => {
       const kinds = extractKinds(data);
       const prefixes: string[] = [];
-      if (kinds.includes('report')) prefixes.push('/api/report', '/api/analytics');
+      if (kinds.includes('report')) {
+        prefixes.push('/api/report', '/api/analytics', '/api/tests', '/api/test', '/api/quality');
+      }
       if (kinds.includes('result')) prefixes.push('/api/result');
       if (prefixes.length === 0) return;
       queryClient.invalidateQueries({
@@ -82,7 +84,7 @@ export function Layout({ children }: LayoutProps) {
           <div className="container flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <span>Powered by</span>
             <a
-              href="https://shelex.dev"
+              href="https://demo.shelex.dev"
               target="_blank"
               rel="noreferrer"
               className="font-medium text-primary hover:underline"

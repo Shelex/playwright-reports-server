@@ -322,7 +322,8 @@ class Service {
   }
 
   public async getReportsTags(project?: string): Promise<string[]> {
-    return reportDb.getDistinctTags(project);
+    const scoped = project && project !== 'all' ? project : undefined;
+    return reportDb.getDistinctTags(scoped);
   }
 
   public async getResults(input?: ReadResultsInput): Promise<ReadResultsOutput> {

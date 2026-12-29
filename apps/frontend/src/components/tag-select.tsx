@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import useQuery from '../hooks/useQuery';
 import { buildUrl } from '../lib/url';
@@ -8,6 +9,7 @@ interface TagSelectProps {
   refreshId?: string;
   entity: 'result' | 'report';
   project?: string;
+  selectedTags?: string[];
   className?: string;
 }
 
@@ -16,6 +18,7 @@ export default function TagSelect({
   onSelect,
   entity,
   project,
+  selectedTags = [],
   className = 'w-48',
 }: Readonly<TagSelectProps>) {
   const {
@@ -27,14 +30,17 @@ export default function TagSelect({
   });
 
   const handleChange = (value: string) => {
-    // For single select, pass as array for compatibility
     onSelect?.([value]);
   };
 
-  error && toast.error(error.message);
+  useEffect(() => {
+    if (error) toast.error(error.message);
+  }, [error]);
+
+  const selected = selectedTags[0];
 
   return (
-    <Select onValueChange={handleChange} disabled={!tags?.length || isLoading}>
+    <Select value={selected} onValueChange={handleChange} disabled={!tags?.length || isLoading}>
       <SelectTrigger id="tag-select" className={className} aria-label="Filter by tag">
         <SelectValue placeholder="Filter by tag" />
       </SelectTrigger>

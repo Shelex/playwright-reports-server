@@ -275,7 +275,7 @@ export async function registerConfigRoutes(fastify: FastifyInstance) {
         }
 
         if (!hasParts) {
-          return reply.status(400).send({ error: 'No data received' });
+          return reply.send({ message: 'config saved' });
         }
 
         if (logoFileSaved) {

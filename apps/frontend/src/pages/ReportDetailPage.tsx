@@ -123,6 +123,20 @@ function ReportDetailPage() {
     );
   }
 
+  if (!report) {
+    return (
+      <div className="space-y-4">
+        <h1 className={title()}>Report not found</h1>
+        <p className="text-muted-foreground">
+          {reportError?.message ?? 'This report does not exist or is no longer available.'}
+        </p>
+        <Link to={withBase('/reports')} className="text-primary underline-offset-4 hover:underline">
+          Back to reports
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-6">

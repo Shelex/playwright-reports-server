@@ -67,19 +67,22 @@ export default function ReportsCompare() {
     );
   }
 
-  if (isLoading || !diff) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className="space-y-4">
         <h1 className={title()}>Compare reports</h1>
         <p className="text-destructive">Failed to load comparison: {error.message}</p>
+        <Link to="/reports" className="text-primary underline-offset-4 hover:underline">
+          Back to reports
+        </Link>
+      </div>
+    );
+  }
+
+  if (isLoading || !diff) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <Spinner size="lg" />
       </div>
     );
   }
