@@ -3,7 +3,7 @@ import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf
 
 // Programmatic PDF export - no headless browser.
 // The route assembles the data; this module only draws.
-// Screenshots are pre-loaded by the caller (async I/O stays out of the layout pass).
+// Screenshots are loaded one failure at a time so export does not hold every image at once.
 
 export interface PdfReportStats {
   total: number;
@@ -27,6 +27,7 @@ export interface PdfFailureCard {
   category?: string;
   errorMessage?: string;
   screenshot?: PdfScreenshot;
+  loadScreenshot?: () => Promise<PdfScreenshot | undefined>;
   analysis?: { text: string; model: string };
 }
 
@@ -458,11 +459,12 @@ export async function buildReportPdf(input: ReportPdfInput): Promise<Uint8Array>
       y -= blockHeight + 6;
     }
 
-    if (failure.screenshot) {
-      const isJpeg = /jpe?g/i.test(failure.screenshot.contentType);
+    const screenshot = failure.screenshot ?? (await failure.loadScreenshot?.());
+    if (screenshot) {
+      const isJpeg = /jpe?g/i.test(screenshot.contentType);
       const image = isJpeg
-        ? await doc.embedJpg(failure.screenshot.data)
-        : await doc.embedPng(failure.screenshot.data);
+        ? await doc.embedJpg(screenshot.data)
+        : await doc.embedPng(screenshot.data);
       // full content width, downscale-only; cap height so it fits above the footer
       const maxHeight = A4[1] * 0.55;
       let scale = Math.min(CONTENT_WIDTH / image.width, 1);

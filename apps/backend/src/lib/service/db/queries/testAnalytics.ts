@@ -614,7 +614,8 @@ export function getFailedTestRunsInWindow(
   db: Database.Database,
   project: string | undefined,
   from: string,
-  to: string
+  to: string,
+  reportId?: string
 ): TestRunRow[] {
   const conditions: string[] = [`tr.outcome IN (${FAILED_OUTCOMES_SQL})`];
   const params: string[] = [];
@@ -627,6 +628,11 @@ export function getFailedTestRunsInWindow(
   if (project && project !== 'all') {
     conditions.push('tr.project = ?');
     params.push(project);
+  }
+
+  if (reportId) {
+    conditions.push('tr.reportId = ?');
+    params.push(reportId);
   }
 
   const sql = `

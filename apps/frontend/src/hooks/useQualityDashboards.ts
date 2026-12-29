@@ -83,8 +83,8 @@ export function useQualityProjects(active = true) {
   });
 }
 
-export function useQualityHomeSnapshots() {
-  const enabled = useAuthEnabled();
+export function useQualityHomeSnapshots(active = true) {
+  const enabled = useAuthEnabled() && active;
   return useQuery<QualityDashboardSnapshot[], ApiEnvelope<QualityDashboardSnapshot[]>>(
     '/api/quality/home',
     {

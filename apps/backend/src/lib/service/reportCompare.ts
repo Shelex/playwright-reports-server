@@ -1,6 +1,6 @@
 import type { DiffOutcome, ReportStats } from '@playwright-reports/shared';
 import type { ReportHistory } from '../storage/types.js';
-import { regressionsDb, reportDb, type Test, type TestRunRow, testDb } from './db/index.js';
+import { regressionsDb, reportDb, type TestRunRow, testDb } from './db/index.js';
 
 const FAILURE_OUTCOMES = new Set(['failed', 'unexpected', 'timedOut']);
 const PASS_OUTCOMES = new Set(['passed', 'expected']);
@@ -127,7 +127,7 @@ const groupRunsByKey = (
 const buildEntry = (
   run: TestRunRow | undefined,
   partner: TestRunRow | undefined,
-  meta: Test | undefined
+  meta: { title: string; filePath: string } | undefined
 ): DiffTestEntry => {
   const source = run ?? partner;
   if (!source) {
@@ -165,14 +165,16 @@ export const compareReports = (
   const runsA = groupRunsByKey(testDb.getTestRunsByReport(reportAId), matchByTestIdOnly);
   const runsB = groupRunsByKey(testDb.getTestRunsByReport(reportBId), matchByTestIdOnly);
 
-  const metaCache = new Map<string, Test | undefined>();
-  const getMeta = (run: TestRunRow): Test | undefined => {
+  const metaKeys: Array<{ testId: string; fileId: string; project: string }> = [];
+  const seenMeta = new Set<string>();
+  for (const run of [...runsA.values(), ...runsB.values()]) {
     const k = metaKeyOf(run);
-    if (metaCache.has(k)) return metaCache.get(k);
-    const meta = testDb.getTest(run.testId, run.fileId, run.project);
-    metaCache.set(k, meta);
-    return meta;
-  };
+    if (seenMeta.has(k)) continue;
+    seenMeta.add(k);
+    metaKeys.push({ testId: run.testId, fileId: run.fileId, project: run.project });
+  }
+  const metaByKey = testDb.getTestsByKeys(metaKeys);
+  const getMeta = (run: TestRunRow) => metaByKey.get(metaKeyOf(run));
 
   const newlyFailed: DiffTestEntry[] = [];
   const fixed: DiffTestEntry[] = [];

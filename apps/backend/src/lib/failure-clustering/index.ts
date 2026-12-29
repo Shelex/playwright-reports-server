@@ -9,7 +9,7 @@ import {
   testDb,
 } from '../service/db/index.js';
 import { buildClusters, type ReportUrlLookup } from './cluster.js';
-import { FAILED_OUTCOMES, type FailedTestRun, type TestMeta, testKey } from './types.js';
+import { type FailedTestRun, type TestMeta, testKey } from './types.js';
 
 const CACHE_TTL_MS = 20_000;
 const CACHE_MAX_ENTRIES = 32;
@@ -60,13 +60,17 @@ export async function getFailureClusters(opts: ClusterOptions): Promise<ClusterR
 
   const window = resolveWindow(opts);
   const projectKey = opts.project && opts.project !== 'all' ? opts.project : undefined;
-  const failedRuns = testAnalyticsDb.getFailedTestRunsInWindow(projectKey, window.from, window.to);
+  const failedRuns = testAnalyticsDb.getFailedTestRunsInWindow(
+    projectKey,
+    window.from,
+    window.to,
+    opts.reportId
+  );
   const metaByKey = loadTestMeta(failedRuns);
   const resolveReportUrl = makeReportUrlResolver();
 
   let clusters = buildClusters(failedRuns, metaByKey, resolveReportUrl);
 
-  if (opts.reportId) clusters = scopeToReport(clusters, opts.reportId);
   if (opts.testId) clusters = scopeToTest(clusters, opts.testId, opts.fileId);
   if (opts.clusterId) clusters = clusters.filter((c) => c.id === opts.clusterId);
 
@@ -221,19 +225,6 @@ function scopeToTest(
 ): FailureCluster[] {
   return clusters.filter((c) =>
     c.tests.some((t) => t.testId === testId && (!fileId || t.fileId === fileId))
-  );
-}
-
-function scopeToReport(clusters: FailureCluster[], reportId: string): FailureCluster[] {
-  const reportRuns = testDb.getTestRunsByReport(reportId);
-  const failedKeys = new Set(
-    reportRuns
-      .filter((r) => FAILED_OUTCOMES.has(r.outcome))
-      .map((r) => testKey(r.testId, r.fileId, r.project))
-  );
-  if (failedKeys.size === 0) return [];
-  return clusters.filter((c) =>
-    c.tests.some((t) => failedKeys.has(testKey(t.testId, t.fileId, t.project)))
   );
 }
 
