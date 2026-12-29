@@ -451,6 +451,28 @@ export class TestCrudDatabase extends TestDbBase {
     return rows.map((row) => convertDbRowToTestRun(row));
   }
 
+  public getTestRunForReport(
+    testId: string,
+    fileId: string,
+    project: string,
+    reportId: string
+  ): TestRunRow | undefined {
+    const compiled = this.k
+      .selectFrom('test_runs')
+      .selectAll()
+      .where('testId', '=', testId)
+      .where('fileId', '=', fileId)
+      .where('project', '=', project)
+      .where('reportId', '=', reportId)
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .compile();
+    const row = this.db.prepare(compiled.sql).get(...compiled.parameters) as
+      | TestRunDbRow
+      | undefined;
+    return row ? convertDbRowToTestRun(row) : undefined;
+  }
+
   public getRunByReportAndTest(reportId: string, testId: string): TestRunRow | undefined {
     const compiled = this.k
       .selectFrom('test_runs')

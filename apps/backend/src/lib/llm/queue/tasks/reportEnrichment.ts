@@ -186,15 +186,30 @@ export async function extractDetailsFromReport(
 export function buildRunContextFromReport(
   report: Record<string, unknown> & { createdAt?: string | Date }
 ): import('../../prompts/index.js').ReportSummaryRunContext | undefined {
-  const gitCommitRaw = report.gitCommit as
+  // Stored reports keep git, CI, Playwright version, and worker count inside
+  // `metadata`. Older in-memory shapes put the same fields at the top level.
+  const meta =
+    report.metadata && typeof report.metadata === 'object'
+      ? (report.metadata as Record<string, unknown>)
+      : undefined;
+  const gitCommitRaw = (report.gitCommit ?? meta?.gitCommit) as
     | { hash?: string; shortHash?: string; branch?: string; subject?: string }
     | undefined;
-  const ciRaw = report.ci as
+  const ciRaw = (report.ci ?? meta?.ci) as
     | { buildHref?: string; commitHref?: string; commitHash?: string }
     | undefined;
   const playwrightVersion =
-    typeof report.playwrightVersion === 'string' ? report.playwrightVersion : undefined;
-  const actualWorkers = typeof report.actualWorkers === 'number' ? report.actualWorkers : undefined;
+    typeof report.playwrightVersion === 'string'
+      ? report.playwrightVersion
+      : typeof meta?.playwrightVersion === 'string'
+        ? meta.playwrightVersion
+        : undefined;
+  const actualWorkers =
+    typeof report.actualWorkers === 'number'
+      ? report.actualWorkers
+      : typeof meta?.actualWorkers === 'number'
+        ? meta.actualWorkers
+        : undefined;
   const createdAt =
     report.createdAt instanceof Date
       ? report.createdAt.toISOString()

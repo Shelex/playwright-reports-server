@@ -58,12 +58,16 @@ export class LLMCircuitBreaker {
       this.trip(Math.max(1000, err.retryAfterMs ?? RATE_LIMIT_DEFAULT_COOLDOWN_MS), 'rate_limit');
       return;
     }
-    if (!isTransportFailure(err)) return;
-    this.consecutiveFailures += 1;
+    // A failed trial must leave half-open. Non-transport errors do not count
+    // toward the closed-state threshold, but ignoring them here left the
+    // breaker half-open forever and blocked the model until restart or retest.
     if (this.state === 'half-open') {
+      this.consecutiveFailures += 1;
       this.trip(CIRCUIT_OPEN_COOLDOWN_MS, 'failures');
       return;
     }
+    if (!isTransportFailure(err)) return;
+    this.consecutiveFailures += 1;
     if (this.consecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
       this.trip(CIRCUIT_OPEN_COOLDOWN_MS, 'failures');
     }

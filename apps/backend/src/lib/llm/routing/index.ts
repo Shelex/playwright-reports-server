@@ -4,19 +4,20 @@ import {
   type LlmTaskType,
 } from '@playwright-reports/shared';
 import { configCache } from '../../service/cache/config.js';
-import { llmModelsDb, llmTasksDb } from '../../service/db/index.js';
+import { type LlmModelRow, llmModelsDb, llmTasksDb } from '../../service/db/index.js';
 import { llmService, type SegmentedSendOptions } from '../index.js';
 import { renderSegmentsForDebug } from '../prompts/index.js';
-import { fitToContextWindow } from '../queue/tasks/promptFitting.js';
+import { fitToContextWindow, type PromptFitModel } from '../queue/tasks/promptFitting.js';
 import {
   type FallbackSendResult,
   getPrimaryModelTemperature,
   isFallbackChainEnabled,
+  modelRowToProviderConfig,
   sendViaModelRow,
   sendWithFallback,
 } from '../registry.js';
 import type { SegmentedPrompt } from '../types/index.js';
-import { buildFallbackHooks, DEFAULT_TEMP, resolveRole, TEMP_KEY } from './shared.js';
+import { buildFallbackHooks, DEFAULT_TEMP, resolveRole, resolveRoles, TEMP_KEY } from './shared.js';
 import { runCascade, runCouncil, runFusion, runSelfRefine } from './strategies.js';
 
 export function resolveRouting(taskType: LlmTaskType): LlmTaskRouting {
@@ -34,6 +35,36 @@ export function resolveOneShotModelRow(taskType: LlmTaskType) {
     ? (llmModelsDb.list().find((m) => m.id === routing.model?.modelId && m.enabled === 1) ?? null)
     : null;
   return overrideRow ?? primary;
+}
+
+/**
+ * Model whose context window the task prompt should be fitted to.
+ * One-shot uses the routed model. Multi-role strategies use the smallest known
+ * window among models that receive the base prompt, so a smaller routed model
+ * is not handed a prompt sized for the primary.
+ */
+export function resolvePromptFitRow(taskType: LlmTaskType): LlmModelRow | null {
+  const routing = resolveRouting(taskType);
+  if (routing.strategy === 'one_shot') return resolveOneShotModelRow(taskType);
+  const refs = routing.strategy === 'cascade' ? routing.tiers : routing.authors;
+  const roles = resolveRoles(refs, taskType);
+  const known = roles.filter((role) => (role.row.contextWindow ?? 0) > 0);
+  if (known.length === 0) return roles[0]?.row ?? llmModelsDb.getPrimary() ?? null;
+  return known.reduce((best, role) =>
+    (role.row.contextWindow ?? Number.POSITIVE_INFINITY) <
+    (best.row.contextWindow ?? Number.POSITIVE_INFINITY)
+      ? role
+      : best
+  ).row;
+}
+
+/** Undefined means fit with the primary provider already loaded in llmService. */
+export function promptFitModel(taskType: LlmTaskType): PromptFitModel | undefined {
+  const row = resolvePromptFitRow(taskType);
+  if (!row) return undefined;
+  const primary = llmModelsDb.getPrimary();
+  if (primary && row.id === primary.id) return undefined;
+  return modelRowToProviderConfig(row);
 }
 
 const STRATEGIES = new Set(['one_shot', 'fusion', 'council', 'cascade', 'self_refine']);
@@ -199,7 +230,11 @@ export async function runFittedTask(
   reserveTokens: number
 ): Promise<FallbackSendResult> {
   await llmService.initialize();
-  const { prompt, log } = await fitToContextWindow(builtPrompt, reserveTokens);
+  const { prompt, log } = await fitToContextWindow(
+    builtPrompt,
+    reserveTokens,
+    promptFitModel(taskType)
+  );
   if (log) console.log(`[llmQueue] Task ${taskId}: ${log}`);
   return runRoutedTask(taskType, taskId, prompt, renderSegmentsForDebug(prompt));
 }

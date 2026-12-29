@@ -1,8 +1,19 @@
-import { llmService } from '../../index.js';
+import { createProvider, llmService } from '../../index.js';
 import type { FailureDetailsForPrompt } from '../../prompts/index.js';
 import { fitPromptToBudget } from '../../prompts/index.js';
-import type { PromptImage, PromptSegment, SegmentedPrompt } from '../../types/index.js';
+import type {
+  LLMProviderConfig,
+  PromptImage,
+  PromptSegment,
+  SegmentedPrompt,
+} from '../../types/index.js';
 import { readImageAttachment } from './reportEnrichment.js';
+
+/** Provider connection used to measure a prompt against the model that will run it. */
+export type PromptFitModel = Pick<
+  LLMProviderConfig,
+  'provider' | 'baseUrl' | 'apiKey' | 'model' | 'maxTokens' | 'contextWindow' | 'multimodalMode'
+>;
 
 export const OUTPUT_RESERVE_TOKENS_BY_TASK = {
   testAnalysis: 4000,
@@ -83,12 +94,40 @@ export function injectScreenshotDescription(
   else builtPrompt.segments.push(segment);
 }
 
+async function measurePrompt(
+  prompt: SegmentedPrompt,
+  model?: PromptFitModel
+): Promise<{ window: number | null; tokens: number | null }> {
+  if (!model) {
+    return {
+      window: await llmService.getContextWindow().catch(() => null),
+      tokens: await llmService.countTokens(prompt).catch(() => null),
+    };
+  }
+  const provider = createProvider({
+    provider: model.provider,
+    baseUrl: model.baseUrl,
+    apiKey: model.apiKey,
+    model: model.model,
+    maxTokens: model.maxTokens,
+    contextWindow: model.contextWindow,
+    multimodalMode: model.multimodalMode,
+    requestTimeoutMs: 5_000,
+    maxRetries: 0,
+    retryDelayMs: 0,
+  });
+  return {
+    window: await provider.getContextWindow().catch(() => null),
+    tokens: await provider.countTokens(prompt).catch(() => null),
+  };
+}
+
 export async function fitToContextWindow(
   prompt: SegmentedPrompt,
-  outputReserveTokens: number = DEFAULT_OUTPUT_RESERVE_TOKENS
+  outputReserveTokens: number = DEFAULT_OUTPUT_RESERVE_TOKENS,
+  model?: PromptFitModel
 ): Promise<{ prompt: SegmentedPrompt; log: string | null }> {
-  const window = await llmService.getContextWindow().catch(() => null);
-  const tokens = await llmService.countTokens(prompt).catch(() => null);
+  const { window, tokens } = await measurePrompt(prompt, model);
   const totalChars = prompt.segments.reduce((sum, s) => sum + s.content.length, 0);
 
   if (!window) {

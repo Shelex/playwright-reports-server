@@ -657,16 +657,33 @@ export class LlmTasksDatabase {
 
   public bulkDelete(ids: string[]): void {
     if (ids.length === 0) return;
-    const compiled = this.k.deleteFrom('llm_tasks').where('id', 'in', ids).compile();
-    this.db.prepare(compiled.sql).run(...compiled.parameters);
+    const tx = this.db.transaction(() => {
+      const children = this.k.deleteFrom('llm_tasks').where('parentTaskId', 'in', ids).compile();
+      this.db.prepare(children.sql).run(...children.parameters);
+      const compiled = this.k.deleteFrom('llm_tasks').where('id', 'in', ids).compile();
+      this.db.prepare(compiled.sql).run(...compiled.parameters);
+    });
+    tx();
   }
 
   public clearQueue(): void {
-    const compiled = this.k
-      .deleteFrom('llm_tasks')
-      .where('status', 'in', ['queued', 'cancelled'])
-      .compile();
-    this.db.prepare(compiled.sql).run(...compiled.parameters);
+    const tx = this.db.transaction(() => {
+      this.db
+        .prepare(
+          `DELETE FROM llm_tasks
+           WHERE parentTaskId IN (
+             SELECT id FROM llm_tasks
+             WHERE parentTaskId IS NULL AND status IN ('queued', 'cancelled')
+           )`
+        )
+        .run();
+      const compiled = this.k
+        .deleteFrom('llm_tasks')
+        .where('status', 'in', ['queued', 'cancelled'])
+        .compile();
+      this.db.prepare(compiled.sql).run(...compiled.parameters);
+    });
+    tx();
   }
 
   public getStats(): {
@@ -679,6 +696,7 @@ export class LlmTasksDatabase {
     const compiled = this.k
       .selectFrom('llm_tasks')
       .select((eb) => ['status', eb.fn.countAll<number>().as('count')])
+      .where('parentTaskId', 'is', null)
       .groupBy('status')
       .compile();
     const rows = this.db.prepare(compiled.sql).all(...compiled.parameters) as Array<{
@@ -812,6 +830,7 @@ export class LlmTasksDatabase {
       .selectFrom('llm_tasks')
       .select('model')
       .distinct()
+      .where('parentTaskId', 'is', null)
       .where('model', 'is not', null)
       .orderBy('model', 'asc')
       .compile();
@@ -877,13 +896,31 @@ export class LlmTasksDatabase {
   }
 
   public pruneCompletedOlderThan(cutoffISO: string): number {
-    const compiled = this.k
-      .deleteFrom('llm_tasks')
-      .where('status', '=', 'completed')
-      .where('completedAt', 'is not', null)
-      .where('completedAt', '<', cutoffISO)
-      .compile();
-    return Number(this.db.prepare(compiled.sql).run(...compiled.parameters).changes ?? 0);
+    const tx = this.db.transaction(() => {
+      // Failed fallback attempts stay behind when only the completed parent is
+      // pruned, and those orphans inflate the queue counters.
+      const children = this.db
+        .prepare(
+          `DELETE FROM llm_tasks
+           WHERE parentTaskId IN (
+             SELECT id FROM llm_tasks
+             WHERE parentTaskId IS NULL
+               AND status = 'completed'
+               AND completedAt IS NOT NULL
+               AND completedAt < ?
+           )`
+        )
+        .run(cutoffISO);
+      const compiled = this.k
+        .deleteFrom('llm_tasks')
+        .where('status', '=', 'completed')
+        .where('completedAt', 'is not', null)
+        .where('completedAt', '<', cutoffISO)
+        .compile();
+      const parents = this.db.prepare(compiled.sql).run(...compiled.parameters);
+      return Number(children.changes ?? 0) + Number(parents.changes ?? 0);
+    });
+    return tx();
   }
 
   public updatePrompt(id: string, prompt: string, estimatedInputTokens: number): void {

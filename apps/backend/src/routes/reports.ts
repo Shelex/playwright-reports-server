@@ -9,7 +9,9 @@ import { CAPABILITIES, type ReportTestFailure } from '@playwright-reports/shared
 import type { FastifyInstance } from 'fastify';
 import { serveReportRoute } from '../lib/constants.js';
 import { parseFailureDetails } from '../lib/failure-clustering/extractors/failure-details.js';
+import { llmService } from '../lib/llm/index.js';
 import { getReportEtaFinishAt } from '../lib/llm/queueEta.js';
+import { isLlmFeatureEnabled } from '../lib/llm/registry.js';
 import { parseOffsetQuery } from '../lib/pagination.js';
 import {
   buildReportPdf,
@@ -646,6 +648,15 @@ export async function registerReportRoutes(fastify: FastifyInstance) {
       '/api/report/:id/analyze',
       { preHandler: authorize(CAPABILITIES.contentLlm) },
       async (request, reply) => {
+        if (!isLlmFeatureEnabled()) {
+          return reply.status(403).send({ success: false, error: 'LLM features are disabled' });
+        }
+        if (!llmService.isConfigured()) {
+          return reply.status(400).send({
+            success: false,
+            error: 'LLM service is not configured. Add a model in Settings → LLM.',
+          });
+        }
         try {
           const { id } = (request as { params: { id: string } }).params;
           const testRuns = testDb.getTestRunsByReport(id);
