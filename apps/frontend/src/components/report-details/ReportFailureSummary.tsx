@@ -19,6 +19,7 @@ import { useConfig } from '@/hooks/useConfig';
 import useMutation from '@/hooks/useMutation';
 import useQuery from '@/hooks/useQuery';
 import { useTimeUntil } from '@/hooks/useTimeUntil';
+import { formatCategoryName } from '@/lib/format';
 import { ReportAnalysisRenderer, ReportVerdictBadge } from './ReportAnalysisRenderer';
 
 interface ReportFailureSummaryProps {
@@ -222,7 +223,7 @@ export default function ReportFailureSummary({ reportId }: Readonly<ReportFailur
                   <Tooltip key={category}>
                     <TooltipTrigger asChild>
                       <span className={chipClassName}>
-                        {category}
+                        {formatCategoryName(category)}
                         <span className="font-bold">{count}</span>
                       </span>
                     </TooltipTrigger>

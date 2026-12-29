@@ -87,13 +87,20 @@ async function fetchSettings(): Promise<OAuthSettings | null> {
 
 export default function OAuthConfiguration() {
   const [forms, setForms] = useState<Forms | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
   const load = useCallback(async () => {
-    const settings = await fetchSettings();
-    if (settings) setForms(toForms(settings));
+    setLoadError(null);
+    try {
+      const settings = await fetchSettings();
+      if (settings) setForms(toForms(settings));
+      else setLoadError('Failed to load SSO settings');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Failed to load SSO settings');
+    }
   }, []);
 
   useEffect(() => {
@@ -135,21 +142,26 @@ export default function OAuthConfiguration() {
         ...secretField,
       };
     }
-    const res = await fetch(withBase('/api/config/sso'), {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => ({}));
-    setSaving(false);
-    if (!res.ok) {
-      toast.error(data.error ?? 'Failed to save SSO settings');
-      return;
+    try {
+      const res = await fetch(withBase('/api/config/sso'), {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error ?? 'Failed to save SSO settings');
+        return;
+      }
+      toast.success('SSO settings saved');
+      if (data.providers) setForms(toForms(data.providers));
+      setEditing(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to save SSO settings');
+    } finally {
+      setSaving(false);
     }
-    toast.success('SSO settings saved');
-    if (data.providers) setForms(toForms(data.providers));
-    setEditing(false);
   };
 
   return (
@@ -170,7 +182,9 @@ export default function OAuthConfiguration() {
           <strong>server base URL</strong> (General settings) so redirect URIs resolve, and register
           each provider's redirect URI with that provider.
         </p>
-        {!forms ? (
+        {loadError ? (
+          <p className="text-sm text-destructive">{loadError}</p>
+        ) : !forms ? (
           <Spinner />
         ) : (
           <Accordion

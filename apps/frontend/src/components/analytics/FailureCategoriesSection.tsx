@@ -44,11 +44,9 @@ export function FailureCategoriesSection({
 
   const totalFailures = failureCategories?.totalFailures ?? 0;
 
-  if (!isFailureCategoriesLoading && totalFailures === 0) return null;
-
   return (
     <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div id="failures" className="grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-40">
         <FailureCategoryChart
           categories={failureCategories?.categories}
           totalFailures={totalFailures}
@@ -61,15 +59,20 @@ export function FailureCategoriesSection({
         />
       </div>
 
-      <LazyVisible rootMargin="200px 0px">
-        <Suspense fallback={null}>
-          <FailureAnalysisSummary
-            project={project}
-            reportIds={reportIds}
-            totalFailures={totalFailures}
-          />
-        </Suspense>
-      </LazyVisible>
+      {totalFailures > 0 && (
+        <LazyVisible rootMargin="200px 0px">
+          <Suspense fallback={null}>
+            <FailureAnalysisSummary
+              project={project}
+              reportIds={reportIds}
+              totalFailures={totalFailures}
+            />
+          </Suspense>
+        </LazyVisible>
+      )}
+      {!isFailureCategoriesLoading && totalFailures === 0 && (
+        <p className="text-sm text-muted-foreground">No failures in this window.</p>
+      )}
     </>
   );
 }

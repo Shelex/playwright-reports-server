@@ -98,7 +98,16 @@ export default function SettingsPage() {
       if (!response.ok) {
         const errorText = await response.text();
 
-        throw new Error(errorText);
+        throw new Error(
+          (() => {
+            try {
+              const parsed = JSON.parse(errorText) as { error?: string };
+              return parsed.error ?? errorText;
+            } catch {
+              return errorText;
+            }
+          })()
+        );
       }
 
       const sectionName = {

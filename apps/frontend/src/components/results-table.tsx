@@ -178,7 +178,7 @@ export default function ResultsTable({
     const raw = searchParams.get('tags');
     return raw ? raw.split(',').filter(Boolean) : [];
   });
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const [page, setPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const selectedIds = useMemo(() => new Set(selected ?? []), [selected]);
@@ -196,6 +196,7 @@ export default function ResultsTable({
     from: dateRange.from ?? null,
     to: dateRange.to ?? null,
     usage: usage !== 'all' ? usage : null,
+    search: search.trim() || null,
   });
 
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -335,6 +336,7 @@ export default function ResultsTable({
         onDateRangeChange={onDateRangeChange}
         selectedProject={project}
         selectedTags={selectedTags}
+        selectedSearch={search}
         selectedDateRange={dateRange}
         actions={actions}
         extraFilters={

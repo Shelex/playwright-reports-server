@@ -122,7 +122,7 @@ export const ListResultsQuerySchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
   usage: z.enum(['all', 'used', 'unused']).optional(),
-  limit: z.coerce.number().min(1).max(100).optional(),
+  limit: z.coerce.number().min(1).max(120).optional(),
   offset: z.coerce.number().min(0).optional(),
 });
 

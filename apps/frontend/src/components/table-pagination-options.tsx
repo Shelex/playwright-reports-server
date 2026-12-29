@@ -32,6 +32,7 @@ interface TablePaginationRowProps {
   entity: 'report' | 'result';
   selectedProject?: string;
   selectedTags?: string[];
+  selectedSearch?: string;
   selectedDateRange?: DateRange;
   selectedPassRate?: PassRateFilter;
   extraFilters?: ReactNode;
@@ -54,6 +55,7 @@ export default function TablePaginationOptions({
   onPassRateChange,
   selectedProject,
   selectedTags = [],
+  selectedSearch = '',
   selectedDateRange,
   selectedPassRate = 'all',
   extraFilters,
@@ -78,6 +80,7 @@ export default function TablePaginationOptions({
           <Input
             className="pl-9 bg-transparent"
             placeholder="Search..."
+            value={selectedSearch}
             onChange={(e) => onSearchChange?.(e.target.value)}
           />
         </div>
@@ -118,6 +121,7 @@ export default function TablePaginationOptions({
           <TagSelect
             entity={entity}
             project={selectedProject}
+            selectedTags={selectedTags}
             onSelect={onTagsChange}
             className="w-full sm:w-48"
           />

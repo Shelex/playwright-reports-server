@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { refreshConfigAfterAuthChange } from '@/hooks/useConfig';
+import { refreshConfigAfterAuthChange, useConfig } from '@/hooks/useConfig';
 import { useOAuthProviders } from '@/hooks/useOAuth';
 import { oauthStartUrl, registerWithInvite, signIn } from '@/lib/auth';
 
@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { data: providers = [] } = useOAuthProviders();
+  const { data: config, isLoading: isConfigLoading } = useConfig();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -42,6 +43,18 @@ export default function RegisterPage() {
       navigate('/login', { replace: true });
     }
   };
+
+  if (isConfigLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (config?.authRequired === false) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4">

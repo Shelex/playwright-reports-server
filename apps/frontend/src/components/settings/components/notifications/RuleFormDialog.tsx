@@ -106,7 +106,8 @@ export function RuleFormDialog({
 
   const switchKind = (kind: 'event' | 'schedule') => {
     if (kind === draft.kind) return;
-    setDraft(kind === 'event' ? newEventRule(channelType) : newScheduleRule(channelType));
+    const next = kind === 'event' ? newEventRule(channelType) : newScheduleRule(channelType);
+    setDraft({ ...next, id: draft.id });
   };
 
   const updateEventCondition = (condition: EventCondition) => {

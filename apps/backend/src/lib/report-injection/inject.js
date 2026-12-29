@@ -39,6 +39,12 @@ const MAX_LLM_BUTTON_RETRIES = 100;
 
 // ── Utilities ───────────────────────────────────────────────────────────
 
+function formatCategoryLabel(category) {
+  return String(category)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function escapeHtml(s) {
   return s
     .replace(/&/g, '&amp;')
@@ -827,7 +833,7 @@ function setupCategoryEditor(section, testId) {
     menu.className = 'llm-category-menu';
     menu.innerHTML = ROOT_CAUSE_OPTIONS.map(
       ([value, desc]) =>
-        `<button type="button" class="llm-category-option" data-value="${value}" title="${escapeHtml(desc)}">${value}</button>`
+        `<button type="button" class="llm-category-option" data-value="${value}" title="${escapeHtml(desc)}">${escapeHtml(formatCategoryLabel(value))}</button>`
     ).join('');
     badge.appendChild(menu);
     document.addEventListener('click', onDocClick, true);
@@ -837,7 +843,7 @@ function setupCategoryEditor(section, testId) {
         const value = opt.getAttribute('data-value');
         const labelEl = badge.querySelector('.llm-category-label');
         const prev = labelEl.textContent;
-        labelEl.textContent = value;
+        labelEl.textContent = formatCategoryLabel(value);
         closeMenu();
         const ok = await patchCategory(testId, value);
         if (!ok) {
@@ -861,7 +867,9 @@ function renderInlineAnalysis(analysisData, anchor, askBtn, testIdOverride) {
 
     const resolvedTestId = testIdOverride || analysisData.testId || '';
     const canEdit = CAN_EDIT_CATEGORY && !!resolvedTestId;
-    const categoryText = analysisData.category ? escapeHtml(analysisData.category) : '';
+    const categoryText = analysisData.category
+      ? escapeHtml(formatCategoryLabel(analysisData.category))
+      : '';
     const categoryBadge =
       categoryText || canEdit
         ? `<span class="llm-category-badge${canEdit ? ' llm-category-editable' : ''}"${canEdit ? ' role="button" tabindex="0" title="Click to set the root cause"' : ''}><span class="llm-category-label">${categoryText || 'Set category'}</span>${canEdit ? '<span class="llm-category-caret">▾</span>' : ''}</span>`

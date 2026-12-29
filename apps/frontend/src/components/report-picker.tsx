@@ -1,4 +1,8 @@
-import { API_ENDPOINTS, type ReadReportsOutput } from '@playwright-reports/shared';
+import {
+  API_ENDPOINTS,
+  type ReadReportsOutput,
+  type ReportHistory,
+} from '@playwright-reports/shared';
 import { FileText, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import FormattedDate from '@/components/date-format';
@@ -27,47 +31,41 @@ export default function ReportPicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
 
+  const trimmedSearch = search.trim();
   const queryUrl = useMemo(() => {
     const params: Record<string, string> = {
       limit: String(LIMIT),
       offset: '0',
       passRate: 'failing',
     };
-    if (defaultProject && defaultProject !== 'All') {
+    if (defaultProject && defaultProject !== 'All' && defaultProject !== 'all') {
       params.project = defaultProject;
     }
+    if (trimmedSearch) params.search = trimmedSearch;
     return buildUrl(API_ENDPOINTS.REPORTS_LIST, params);
-  }, [defaultProject]);
+  }, [defaultProject, trimmedSearch]);
 
   const { data, isLoading } = useQuery<ReadReportsOutput>(queryUrl, {
-    dependencies: [defaultProject],
+    dependencies: [defaultProject, trimmedSearch],
     enabled: open,
     staleTime: 30_000,
   });
 
-  const allReports = useMemo(() => data?.reports ?? [], [data]);
-
-  const trimmedSearch = search.trim().toLowerCase();
-  const reports = useMemo(() => {
-    if (!trimmedSearch) return allReports;
-    return allReports.filter((r) => {
-      const haystack = [
-        r.title ?? '',
-        r.project,
-        r.reportID,
-        r.displayNumber ? `#${r.displayNumber}` : '',
-        r.displayNumber ? String(r.displayNumber) : '',
-      ]
-        .join(' ')
-        .toLowerCase();
-      return haystack.includes(trimmedSearch);
-    });
-  }, [allReports, trimmedSearch]);
-
-  const selectedReport = useMemo(
-    () => (selectedReportId ? allReports.find((r) => r.reportID === selectedReportId) : undefined),
-    [selectedReportId, allReports]
+  const { data: selectedReportDetail } = useQuery<ReportHistory>(
+    selectedReportId ? `/api/report/${selectedReportId}` : '',
+    {
+      dependencies: [selectedReportId],
+      enabled: !!selectedReportId,
+      staleTime: 30_000,
+    }
   );
+
+  const reports = useMemo(() => data?.reports ?? [], [data]);
+
+  const selectedReport = useMemo(() => {
+    if (!selectedReportId) return undefined;
+    return reports.find((r) => r.reportID === selectedReportId) ?? selectedReportDetail;
+  }, [selectedReportId, reports, selectedReportDetail]);
 
   const triggerLabel = selectedReport
     ? `${selectedReport.displayNumber ? `#${selectedReport.displayNumber} ` : ''}${selectedReport.title ?? selectedReport.reportID.slice(0, 8)}`
@@ -165,7 +163,7 @@ export default function ReportPicker({
                   </button>
                 );
               })}
-              {!isLoading && data && allReports.length >= LIMIT && (
+              {!isLoading && data && reports.length >= LIMIT && (
                 <div className="px-3 py-2 text-center text-[10px] text-muted-foreground">
                   Showing latest {LIMIT} reports with failures
                 </div>

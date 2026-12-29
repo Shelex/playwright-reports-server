@@ -74,8 +74,10 @@ export default function GenerateReportButton({
   const [customName, setCustomName] = useState('');
 
   useEffect(() => {
-    !projectName && setProjectName(projects?.at(0) ?? '');
-  }, [projects, projectName]);
+    if (!open) return;
+    setProjectName((current) => current || (projects?.at(0) ?? ''));
+    setGenerationError(null);
+  }, [open, projects]);
 
   const GenerateReport = async () => {
     if (!results?.length) {
@@ -112,60 +114,55 @@ export default function GenerateReportButton({
           <DialogDescription>Create a new report from selected test results</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          {generationError ? (
+          {generationError && (
             <div className="flex flex-col gap-2">
               <p className="font-semibold text-destructive">Report generation failed:</p>
               <pre className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 text-sm text-destructive font-mono whitespace-pre-wrap break-words overflow-auto max-h-96 select-text">
                 {generationError}
               </pre>
             </div>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="project">Project name</Label>
-                <Input
-                  id="project"
-                  list="projects-list"
-                  placeholder="leave empty if not required"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  disabled={isPending}
-                />
-                {resultProjectsError && (
-                  <p className="text-sm text-destructive">{resultProjectsError.message}</p>
-                )}
-                <datalist id="projects-list">
-                  {allProjects.map((project) => (
-                    <option key={project} value={project} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="custom-name">Custom report name</Label>
-                <Input
-                  id="custom-name"
-                  placeholder="leave empty if not required"
-                  value={customName}
-                  onChange={(e) => setCustomName(e.target.value)}
-                  maxLength={36}
-                  disabled={isPending}
-                />
-                <p className="text-xs text-muted-foreground">{customName.length}/36 characters</p>
-              </div>
-            </>
           )}
+          <div className="space-y-2">
+            <Label htmlFor="project">Project name</Label>
+            <Input
+              id="project"
+              list="projects-list"
+              placeholder="leave empty if not required"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              disabled={isPending}
+            />
+            {resultProjectsError && (
+              <p className="text-sm text-destructive">{resultProjectsError.message}</p>
+            )}
+            <datalist id="projects-list">
+              {allProjects.map((project) => (
+                <option key={project} value={project} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="custom-name">Custom report name</Label>
+            <Input
+              id="custom-name"
+              placeholder="leave empty if not required"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              maxLength={36}
+              disabled={isPending}
+            />
+            <p className="text-xs text-muted-foreground">{customName.length}/36 characters</p>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
             Close
           </Button>
-          {!generationError && (
-            <Button disabled={isPending} onClick={GenerateReport}>
-              {isPending && <Spinner className="mr-2 h-4 w-4" />}
-              Generate
-            </Button>
-          )}
+          <Button disabled={isPending} onClick={GenerateReport}>
+            {isPending && <Spinner className="mr-2 h-4 w-4" />}
+            Generate
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

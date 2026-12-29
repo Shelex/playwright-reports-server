@@ -185,8 +185,8 @@ export async function registerLlmModelsRoutes(fastify: FastifyInstance) {
         }
 
         const connectionChanged =
-          b.baseUrl !== undefined ||
-          b.model !== undefined ||
+          (b.baseUrl !== undefined && b.baseUrl !== existing.baseUrl) ||
+          (b.model !== undefined && b.model !== existing.model) ||
           apiKeyCipher !== existing.apiKeyCipher;
         const nextLastTested = connectionChanged ? null : existing.lastTestedAt;
 

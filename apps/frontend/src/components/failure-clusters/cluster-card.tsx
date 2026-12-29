@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatCategoryName } from '@/lib/format';
 import { servedTestUrl } from '@/lib/url';
 
 export function ClusterCard({
@@ -92,7 +93,7 @@ export function ClusterCard({
               </TooltipProvider>
               {cluster.category && (
                 <Badge variant="secondary" className="font-mono text-xs">
-                  {cluster.category}
+                  {formatCategoryName(cluster.category)}
                 </Badge>
               )}
             </div>
@@ -179,8 +180,8 @@ function RegressionClusterCallout({ cluster }: { cluster: FailureCluster }) {
           </>
         ) : (
           <>
-            {ctx.membersInRegression} of {ctx.totalMembers} members have open regressions (commits
-            differ).
+            {ctx.membersInRegression} of {ctx.totalMembers} members have open regressions
+            {ctx.sharedRegressionCommit ? '' : ' and no shared commit'}.
           </>
         )}
       </div>

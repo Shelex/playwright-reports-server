@@ -128,7 +128,7 @@ export function DashboardMetaForm({ dashboard, onChange, onDelete }: DashboardMe
             Show on home page
           </Label>
           <p className="text-xs text-muted-foreground">
-            Pinned dashboards appear stacked on `/`. Reorder them from the home page.
+            Pinned dashboards appear stacked on the home page. Reorder them from the home page.
           </p>
         </div>
       </div>

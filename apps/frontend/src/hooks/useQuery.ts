@@ -1,7 +1,6 @@
 import { type UseQueryOptions, useQuery as useTanStackQuery } from '@tanstack/react-query';
-import { toast } from 'sonner';
 
-import { extractResponseError } from '../lib/api';
+import { ApiError, extractResponseError } from '../lib/api';
 import { withBase } from '../lib/url';
 import { authHeadersForSession, useAuth } from './useAuth';
 
@@ -36,17 +35,16 @@ const useQuery = <TData, TQueryFnData = TData>(
       });
 
       if (response.status === 401) {
-        throw new Error(UNAUTHORIZED_ERROR);
+        throw new ApiError(UNAUTHORIZED_ERROR, 401);
       }
 
       if (response.status === 403) {
-        throw new Error(FORBIDDEN_ERROR);
+        throw new ApiError(FORBIDDEN_ERROR, 403);
       }
 
       if (!response.ok) {
         const message = extractResponseError(await response.text(), response.status);
-        toast.error(message);
-        throw new Error(message);
+        throw new ApiError(message, response.status);
       }
 
       return response.json();
@@ -56,10 +54,11 @@ const useQuery = <TData, TQueryFnData = TData>(
     ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
     retry:
       options?.retry ??
-      ((failureCount, error) =>
-        error.message !== UNAUTHORIZED_ERROR &&
-        error.message !== FORBIDDEN_ERROR &&
-        failureCount < 3),
+      ((failureCount, error) => {
+        if (error.message === UNAUTHORIZED_ERROR || error.message === FORBIDDEN_ERROR) return false;
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) return false;
+        return failureCount < 3;
+      }),
     ...(options?.select !== undefined && { select: options.select }),
     ...(options?.placeholderData !== undefined && { placeholderData: options.placeholderData }),
     ...(options?.refetchInterval !== undefined && { refetchInterval: options.refetchInterval }),

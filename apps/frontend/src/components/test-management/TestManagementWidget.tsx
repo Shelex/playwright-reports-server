@@ -225,8 +225,8 @@ export default function TestManagementWidget({
               <table className="w-full caption-bottom text-sm">
                 <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-card">
                   <TableRow>
-                    <TableHead className="min-w-[240px]">Test Name</TableHead>
-                    <TableHead className="min-w-[120px]">Project</TableHead>
+                    <TableHead className="min-w-[180px]">Test Name</TableHead>
+                    <TableHead className="min-w-[96px]">Project</TableHead>
                     <TableHead className="whitespace-nowrap w-px">Outcome (latest)</TableHead>
                     <TableHead className="whitespace-nowrap w-px">Is Flaky</TableHead>
                     <TableHead className="whitespace-nowrap w-px">Flakiness Score</TableHead>
@@ -235,7 +235,7 @@ export default function TestManagementWidget({
                       History (first to last)
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-px">Duration (Avg)</TableHead>
-                    <TableHead className="min-w-[160px]">Last Run</TableHead>
+                    <TableHead className="min-w-[120px]">Last Run</TableHead>
                     <TableHead className="whitespace-nowrap w-px">Actions</TableHead>
                   </TableRow>
                 </TableHeader>

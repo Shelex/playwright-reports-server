@@ -151,7 +151,16 @@ export default function QualityOverviewPage() {
         </div>
       )}
 
-      {!isLoading && dashboards.length === 0 && (
+      {!isLoading && urlSlug && !activeSlug && (
+        <div className="rounded-md border border-dashed p-10 text-center">
+          <p className="text-sm text-muted-foreground">Dashboard not found.</p>
+          <Button className="mt-4" variant="outline" onClick={() => setSlug(undefined)}>
+            Back to home
+          </Button>
+        </div>
+      )}
+
+      {!isLoading && !urlSlug && dashboards.length === 0 && (
         <div className="rounded-md border border-dashed p-10 text-center">
           <p className="text-sm text-muted-foreground">
             No dashboards yet.{canManage ? ' Create one to get started.' : ''}
