@@ -1,8 +1,12 @@
 import { randomUUID as uuid } from 'node:crypto';
 import type { FailureCategorySource } from '@playwright-reports/shared';
+import { FLAKINESS_THRESHOLDS } from '@playwright-reports/shared';
 import { sql } from 'kysely';
+import { defaultConfig } from '../../../config.js';
+import { computeFlakinessFromOutcomes } from '../../test-management/flakiness.js';
 import { decodeFailureDetails, encodeFailureDetails } from '../failureDetailsCodec.js';
 import { singletonOf } from '../singleton.js';
+import { siteConfigDb } from '../siteConfig.sqlite.js';
 import { chunk } from '../utils.js';
 import {
   convertDbRowToTestRun,
@@ -19,6 +23,38 @@ export class TestCrudDatabase extends TestDbBase {
 
   public refreshTestStatCols(testId: string, fileId: string, project: string): void {
     this.refreshTestStatStmt.run({ testId, fileId, project });
+  }
+
+  /** Refresh cached run stats and the flakiness score after runs are added, removed, or moved. */
+  public refreshDerivedTestState(testId: string, fileId: string, project: string): void {
+    this.refreshTestStatCols(testId, fileId, project);
+    const state = this.getTestState(testId, fileId, project);
+    if (!state) return;
+
+    const config = siteConfigDb.get().testManagement ?? defaultConfig.testManagement;
+    const windowDays = config?.flakinessEvaluationWindowDays ?? 30;
+    const minRuns = config?.flakinessMinRuns ?? FLAKINESS_THRESHOLDS.MIN_RUNS;
+
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - windowDays);
+    let effectiveCutoff = cutoffDate.toISOString();
+
+    if (state.flakinessResetAt) {
+      if (state.flakinessResetAt < effectiveCutoff) {
+        this.setFlakinessResetAt(testId, fileId, project, null);
+      } else if (state.flakinessResetAt > effectiveCutoff) {
+        effectiveCutoff = state.flakinessResetAt;
+      }
+    }
+
+    const windowed = this.getNonSkippedRunOutcomesSince(testId, fileId, project, effectiveCutoff);
+    windowed.reverse();
+    this.setFlakinessScore(
+      testId,
+      fileId,
+      project,
+      computeFlakinessFromOutcomes(windowed, minRuns)
+    );
   }
 
   public getNonSkippedRunOutcomesSince(

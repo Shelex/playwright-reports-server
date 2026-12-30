@@ -432,7 +432,6 @@ export class ReportDatabase {
 
         if (setProject && nextProject !== row.project) {
           const oldProject = row.project;
-          const movedAt = new Date().toISOString();
           dailyTotalsDb.moveReport(id, oldProject, nextProject);
           this.db
             .prepare(
@@ -441,19 +440,23 @@ export class ReportDatabase {
                  latestRunAt, latestOutcome, latestNonSkippedAt,
                  flakinessScore, quarantined, quarantineReason,
                  totalRuns, recentPassRate, avgDuration,
-                 latestFailureCategory, flakinessResetAt
+                 latestFailureCategory, flakinessResetAt, quarantineFixedAt,
+                 projectName, suitePath, tags, latestAnnotations
                )
                SELECT DISTINCT
-                 t.testId, t.fileId, ?, t.filePath, t.title,
-                 ?,
-                 NULL, NULL, NULL, NULL, 0, NULL, 0, NULL, NULL, NULL, NULL
+                 t.testId, t.fileId, ?, t.filePath, t.title, t.createdAt,
+                 t.latestRunAt, t.latestOutcome, t.latestNonSkippedAt,
+                 t.flakinessScore, t.quarantined, t.quarantineReason,
+                 t.totalRuns, t.recentPassRate, t.avgDuration,
+                 t.latestFailureCategory, t.flakinessResetAt, t.quarantineFixedAt,
+                 t.projectName, t.suitePath, t.tags, t.latestAnnotations
                FROM tests t
                WHERE t.project = ?
                  AND (t.testId, t.fileId) IN (
                    SELECT DISTINCT testId, fileId FROM test_runs WHERE reportId = ?
                  )`
             )
-            .run(nextProject, movedAt, oldProject, id);
+            .run(nextProject, oldProject, id);
 
           const affectedLanes = this.db
             .prepare('SELECT DISTINCT testId, fileId FROM test_runs WHERE reportId = ?')
@@ -479,14 +482,14 @@ export class ReportDatabase {
             .run(nextProject, id, id);
 
           for (const lane of affectedLanes) {
-            testDb.refreshTestStatCols(lane.testId, lane.fileId, nextProject);
+            testDb.refreshDerivedTestState(lane.testId, lane.fileId, nextProject);
             const stillUsed = this.db
               .prepare(
                 'SELECT 1 FROM test_runs WHERE testId = ? AND fileId = ? AND project = ? LIMIT 1'
               )
               .get(lane.testId, lane.fileId, oldProject);
             if (stillUsed) {
-              testDb.refreshTestStatCols(lane.testId, lane.fileId, oldProject);
+              testDb.refreshDerivedTestState(lane.testId, lane.fileId, oldProject);
             } else {
               this.db
                 .prepare('DELETE FROM tests WHERE testId = ? AND fileId = ? AND project = ?')
@@ -561,6 +564,12 @@ export class ReportDatabase {
       // orphan-test cleanup: the report delete cascaded its test_runs away;
       // a test left with zero runs is removed
       // its' runs/analyses/feedback/regressions cascade via the tests FK
+      // tests that still have runs keep their row, so refresh cached stats
+      const remainingStmt = this.db.prepare(
+        `SELECT 1 FROM test_runs
+         WHERE testId = ? AND fileId = ? AND project = ?
+         LIMIT 1`
+      );
       for (const part of chunk(affectedTests, 300)) {
         const tuples = part.map(() => '(?, ?, ?)').join(', ');
         const params = part.flatMap((t) => [t.testId, t.fileId, t.project]);
@@ -576,6 +585,12 @@ export class ReportDatabase {
                )`
           )
           .run(...params);
+
+        for (const test of part) {
+          if (remainingStmt.get(test.testId, test.fileId, test.project)) {
+            testDb.refreshDerivedTestState(test.testId, test.fileId, test.project);
+          }
+        }
       }
     });
 
