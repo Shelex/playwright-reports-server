@@ -104,43 +104,12 @@ export class DailyTotalsDatabase {
       .all(reportId) as Array<{ project: string; day: string; deltas: string }>;
     if (sources.length === 0) return [];
 
-    const applyNegated = this.db.prepare(`
-      UPDATE daily_test_totals SET
-        runs = MAX(0, runs + ?),
-        executed = MAX(0, executed + ?),
-        passed = MAX(0, passed + ?),
-        failed = MAX(0, failed + ?),
-        flaky = MAX(0, flaky + ?),
-        sumDuration = MAX(0, sumDuration + ?),
-        durationCount = MAX(0, durationCount + ?),
-        durationBuckets = ?,
-        updatedAt = ?
-      WHERE project = ? AND day = ?
-    `);
     const dropSource = this.db.prepare(
       'DELETE FROM daily_test_totals_sources WHERE reportId = ? AND project = ? AND day = ?'
     );
 
     for (const source of sources) {
-      const d = deserializeDelta(source.deltas);
-      applyNegated.run(
-        -d.runs,
-        -d.executed,
-        -d.passed,
-        -d.failed,
-        -d.flaky,
-        -d.sumDuration,
-        -d.durationCount,
-        histogramEncode(
-          histogramSubtract(
-            this.readBuckets(source.project, source.day),
-            histogramDecode(Buffer.from(d.buckets, 'base64'))
-          )
-        ),
-        new Date().toISOString(),
-        source.project,
-        source.day
-      );
+      this.reverseDay(source.project, source.day, deserializeDelta(source.deltas));
       dropSource.run(reportId, source.project, source.day);
     }
     return sources.map((s) => ({ project: s.project, day: s.day }));
@@ -165,7 +134,7 @@ export class DailyTotalsDatabase {
 
     for (const source of sources) {
       const delta = deserializeDelta(source.deltas);
-      this.applySerialized(fromProject, source.day, negateCounts(delta));
+      this.reverseDay(fromProject, source.day, delta);
       this.applySerialized(toProject, source.day, delta);
       dropSource.run(reportId, fromProject, source.day);
       recordSource.run(reportId, toProject, source.day, source.deltas, now);
@@ -334,6 +303,41 @@ export class DailyTotalsDatabase {
     return histogramDecode(row?.durationBuckets);
   }
 
+  private reverseDay(project: string, day: string, d: SerializedDelta): void {
+    this.db
+      .prepare(
+        `UPDATE daily_test_totals SET
+           runs = MAX(0, runs + ?),
+           executed = MAX(0, executed + ?),
+           passed = MAX(0, passed + ?),
+           failed = MAX(0, failed + ?),
+           flaky = MAX(0, flaky + ?),
+           sumDuration = MAX(0, sumDuration + ?),
+           durationCount = MAX(0, durationCount + ?),
+           durationBuckets = ?,
+           updatedAt = ?
+         WHERE project = ? AND day = ?`
+      )
+      .run(
+        -d.runs,
+        -d.executed,
+        -d.passed,
+        -d.failed,
+        -d.flaky,
+        -d.sumDuration,
+        -d.durationCount,
+        histogramEncode(
+          histogramSubtract(
+            this.readBuckets(project, day),
+            histogramDecode(Buffer.from(d.buckets, 'base64'))
+          )
+        ),
+        new Date().toISOString(),
+        project,
+        day
+      );
+  }
+
   private applySerialized(project: string, day: string, d: SerializedDelta): void {
     const existing = this.readBuckets(project, day);
     this.db
@@ -369,19 +373,6 @@ export class DailyTotalsDatabase {
         new Date().toISOString()
       );
   }
-}
-
-function negateCounts(d: SerializedDelta): SerializedDelta {
-  return {
-    ...d,
-    runs: -d.runs,
-    executed: -d.executed,
-    passed: -d.passed,
-    failed: -d.failed,
-    flaky: -d.flaky,
-    sumDuration: -d.sumDuration,
-    durationCount: -d.durationCount,
-  };
 }
 
 export const dailyTotalsDb = singletonOf('dailyTotals', () => new DailyTotalsDatabase());
