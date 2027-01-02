@@ -6,21 +6,18 @@ The dashboard where you check on the health of one project, or all of them, over
 
 ### Stats
 
-- Total runs, total tests, overall pass rate.
-- Average test duration and p95.
-- Slowest steps.
-- Trend arrows comparing the selected window to the same-length window immediately before it. Up is good, down is the sign to do something.
+- Total runs, pass rate, flaky tests, average per-test duration, and average run duration.
+- Trend arrows comparing the selected window to the same-length window immediately before it. A higher pass rate is good. Lower flaky counts and lower durations are good, so a downward arrow on those cards is the healthy direction.
 
 ### Run health grid
 
-A tile per report with pass / fail / flaky / skipped counts, duration, title, and display number. Capped at the 200 most recent reports when no date filter is set, unbounded inside a date range.
+A stacked bar per report with pass / flaky / fail counts. Skipped tests are not plotted. The chart loads 100 runs at a time and fetches older runs as you scroll. Hover a bar for the report number, title, counts, and any regressions opened or resolved in that run.
 
 ### Trends over time
 
-- **Duration trend**: total run duration by date.
+- **Duration trend**: total run duration by date. The chart shows the latest 30 points.
 - **Flaky count trend**: flaky outcomes per report by date.
 - **Slow count trend**: tests exceeding the suite's dynamic p95 baseline per report.
-- **Health trend**: pass-rate over time by date.
 
 ### Tests summary
 
@@ -28,7 +25,7 @@ Total unique tests in scope, count of tests above the warning threshold ("Critic
 
 ### Failure categories
 
-The top 10 categories with counts and percentages, each one expandable to the sample errors and affected tests. **Most Common Failures** card has the top 5 patterns with category badges.
+The top 10 categories with counts and percentages. Clicking a category filters the Tests table. **Most Common Failures** lists the top 5 patterns with category badges.
 
 ### LLM failure analysis (project-level)
 
@@ -36,7 +33,9 @@ If LLM is configured, there's a **Generate Analysis** button that streams a synt
 
 ## Failure clustering
 
-Failures get grouped into clusters so the dashboard can tell you "one fix unblocks 12 tests". Each failed `test_run` is assigned to exactly one cluster - there is no merging, no temporal correlation, no per-strategy precedence to resolve. The cluster IS its anchor.
+Failure clusters live on their own page at `/failures/clusters`. Open them from a report's **Failure clusters** button, from a test's failure pattern, or by visiting that URL directly. They are not part of the Analytics dashboard, and the main nav has no Clusters item.
+
+Failures get grouped into clusters so the page can tell you "one fix unblocks 12 tests". Each failed `test_run` is assigned to exactly one cluster - there is no merging, no temporal correlation, no per-strategy precedence to resolve. The cluster IS its anchor.
 
 Every cluster has exactly one anchor, picked by priority:
 
@@ -76,4 +75,5 @@ Pick `from` and `to` at the top of the dashboard. The comparison window automati
 
 - [Test management & quarantine](./Test-Management): the flakiness algorithm behind the tier badges
 - [LLM analysis](./LLM-Analysis): what powers the failure analysis card
+- [Report export](./Report-Export): PDF export and the Perfetto timeline on report detail
 - [Code assistant integration](./Code-Assistant): `pwrs-cli stats`, `cluster list`, `report summary` for agents

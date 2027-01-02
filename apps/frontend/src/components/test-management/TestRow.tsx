@@ -174,7 +174,7 @@ export const TestRow = memo(
                 onClick={() => onQuarantine(item)}
                 className={item.isQuarantined ? 'text-success' : 'text-danger'}
               >
-                {item.isQuarantined ? 'Remove Quarantine' : 'Send Quarantine'}
+                {item.isQuarantined ? 'Remove Quarantine' : 'Quarantine'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem

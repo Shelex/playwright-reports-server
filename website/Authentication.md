@@ -8,7 +8,7 @@ environment variable `API_TOKEN`.
 
 - **Unset** -> open mode. No login, everyone is an admin. Fine on your laptop.
 - **Set to anything** -> auth is on. Login required, and roles/users/invites/API keys all appear.
-In open mode the auth tables and `/api/auth/*` endpoints just sit there (they 404), and nothing auth-related touches the request path. So leaving it off costs nothing except, you know, a bit of security (however, some people say the role of cybersecurity is overstated).
+In open mode most auth writes (`/api/auth/setup`, `/api/auth/register`, password change, reset) return 404. `/api/auth/session` returns 200 with an open-mode admin session, `/api/auth/providers` returns an empty list, and `/api/users` is reachable because open mode is treated as admin. So leaving auth off costs nothing except, you know, a bit of security (however, some people say the role of cybersecurity is overstated).
 
 ## Setting up the first admin
 
@@ -57,7 +57,7 @@ By default you can't just sign yourself up - onboarding is invite-only. Admins h
 
 People redeem invites on the register screen with the code plus a username and password of their choosing.
 
-However, you can set **Allow open registration** at **Settings -> Server** and anyone with the URL can sign themselves up. The role open-registration accounts receive is configurable (`readonly` / `member` / `admin`) - default `readonly`.
+However, you can set **Allow open registration** at **Settings -> General** and anyone with the URL can sign themselves up. The role open-registration accounts receive is configurable (`readonly` / `member` / `admin`) - default `readonly`.
 
 ## Sessions
 
@@ -130,18 +130,18 @@ Provisioning mode decides what happens the first time someone shows up via a pro
 |------|--------------------|
 | **Disabled** | Provider off. |
 | **Invite only** | They must carry a valid invite code through the flow (the register screen passes it along). No invite, no entry. |
-| **Open** | Anyone who authenticates with the provider gets an account, as a **member**. |
+| **Open** | Anyone who authenticates with the provider gets an account, using the configurable default role (`readonly` unless you change it). |
 
 A few things worth knowing:
 
 - **No passwords stored for SSO users.** A pure-SSO account has no password, so "Change password" just isn't shown for them.
 - **Linking.** If a provider hands back a verified email that matches an existing account, the identity is auto-linked to it - but **only after the provisioning gate passes** (a valid invite in *invite only*, or an allowed email domain in *open*), so an unverified or off-list sign-in can't absorb an existing account. Otherwise you can link providers yourself from the account menu's **Connected accounts**, and unlink them again. The server won't let you unlink your last sign-in method (no password and no other provider) and lock yourself out.
 - **Email is only trusted when the provider says it's verified.** Unverified email is treated as no email, so it can't auto-link to anyone.
-- **Email-domain allowlist.** Each provider can restrict open sign-up to a list of verified email domains (subdomains included). With an allowlist set, an unverified or off-list email is rejected - but a direct invite always bypasses it.
+- **Email-domain allowlist.** Each provider can restrict open sign-up to a list of verified email domains (subdomains included). The allowlist applies in **Open** provisioning. **Invite only** requires a valid invite and does not apply the allowlist.
 - **Tokens aren't kept.** The provider's access token is used once to read the profile and then thrown away. We don't act on your behalf, so there's nothing to store.
 - **Reporters and the CLI don't use SSO** - those keep using API keys. SSO is for humans clicking buttons.
 
-Note: an open-mode SSO account lands as `member` (can edit content), which is a notch above a password self-signup (`readonly`). If that's not what you want, drop the new user back to `readonly` in **Settings -> Users**, or use invite-only.
+Note: an open-mode SSO account uses the same default role as password self-signup (`readonly` unless you change **Default role for new accounts** in **Settings -> General**).
 
 ## See also
 

@@ -494,9 +494,9 @@ export default function GithubSyncConfiguration() {
             <DialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  Scans every workflow run since{' '}
+                  Scans the newest 200 completed workflow runs since{' '}
                   <span className="font-mono">{rescanTarget?.startDate?.slice(0, 10)}</span> and
-                  uploads anything missing, including artifacts that were failed.
+                  uploads anything missing, including artifacts that previously failed.
                 </p>
                 <p>
                   It cannot recover artifacts GitHub has already expired or runs older than the

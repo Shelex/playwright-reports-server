@@ -102,7 +102,7 @@ The CLI zips the directory (it needs `index.html` at the root) and uploads. `--m
 
 What you'll see: a brand-new merged report from blobs that are already on the server.
 
-Open results page, select multiple blobs, click merge, specify the project and tags.
+Open the results page, select multiple blobs, click merge, and specify the project name and an optional custom report name.
 Useful when you've been uploading raw blobs without `triggerReportGeneration` and want to merge a specific subset by hand. Any extra string-valued fields in the body become metadata on the new report.
 
 ---

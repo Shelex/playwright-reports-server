@@ -319,7 +319,7 @@ export function LLMModelFormDialog({
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              Applied when primary. Blank uses the server default.
+              Used whenever this model runs the task. Blank uses the server default.
             </p>
           </div>
         </div>

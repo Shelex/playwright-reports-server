@@ -2,7 +2,7 @@
 
 A configurable home page that answers one question at a glance: **are you winning son?**
 
-Every Playwright project you care about gets a card with a letter grade (`S A B C D F`) and an `OK / NOT OK` verdict, rolled up to a single overall score per dashboard. Pin one or more dashboards to `/` and arrange them in the order you want to see them.
+Every Playwright project you care about gets a card with a letter grade (`S A B C D F`) and an `OK / NOT OK` verdict, rolled up to a single overall score per dashboard. The home view badges only non-OK states (`Not OK`, `Stale`, `No data`, `No reports yet`); an OK project shows its grade without an OK badge. Pin one or more dashboards to `/` and arrange them in the order you want to see them.
 
 ---
 
@@ -97,7 +97,7 @@ Hover any card and click **Edit**. Two panels:
 
 - **Top:** dashboard settings - name, staleness, defaults, pin toggle, delete.
 - **Bottom-left:** the project/group tree with live grade previews. Siblings could be reordered with arrow icons. Add children inside any group.
-- **Bottom-right:** node config form - name, project (project nodes only), weight, formula, min-OK grade, grade bands. A "Resolved" summary at the bottom shows the effective values after inheritance, so you can verify what will be persisted.
+- **Bottom-right:** node config form - name, project (project nodes only), weight, formula, min-OK grade, grade bands. A "Resolved" summary at the bottom shows the effective values after inheritance from parent nodes, then the dashboard defaults.
 
 Click **Save dashboard** to commit. **The slug stays stable across renames** so shared `/?dashboard=<slug>` links keep working.
 

@@ -32,3 +32,10 @@ The file is named `{project}-{report-number}-{timestamp}.pdf`.
   analysis won't crash the export - it's transliterated or dropped.
 - When auth is on, the export endpoint is guarded like the rest of the API - a caller
   needs report-read access (a session or an API key), same as fetching the report itself.
+
+## Timeline
+
+Report detail shows a **Timeline** button when the report has a Perfetto trace
+(`/api/serve/:id/perfetto.json.gz`). The button opens [Perfetto UI](https://ui.perfetto.dev)
+and hands it the trace. Reports generated before this feature, or with Playwright older
+than 1.63, have no trace, so the button stays hidden.

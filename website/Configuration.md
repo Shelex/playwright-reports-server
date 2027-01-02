@@ -16,6 +16,7 @@ Every env var the server reads. None are required, so the defaults will get you 
 | `ROOT_USERNAME` | Break-glass admin username (recovery only; needs `ROOT_PASSWORD`) | unset |
 | `ROOT_PASSWORD` | Break-glass admin password (recovery only; needs `ROOT_USERNAME`) | unset |
 | `DATA_STORAGE` | `fs` / `s3` / `azure`. See [Storage](./Storage). | `fs` |
+| Data directory | Reports, results, and branding live in `data/` under the process working directory. `DATA_DIR` is ignored. `DATA_FOLDER` moves only `metadata.db`. `API_BASE_PATH` is accepted and unused. | `cwd/data` |
 | `STORAGE_GUARD_EMERGENCY_CLEANUP` | Lets a startup on a full data volume remove old traces even when the [storage guard](./Cleanup#when-the-volume-is-already-full) is off (recovery only) | `false` |
 | `GITHUB_TOKEN` | Fallback token for [GitHub Sync](./GitHub-Sync) configs without one of their own | unset |
 

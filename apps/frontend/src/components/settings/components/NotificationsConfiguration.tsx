@@ -189,8 +189,8 @@ export default function NotificationsConfiguration() {
             <div>
               <p className="font-medium">Server Base URL is not set</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Slack rejects buttons with relative URLs as <code>invalid_blocks</code>, and webhook
-                consumers receive unusable paths. Set it under{' '}
+                Slack buttons with relative URLs are dropped, and webhook consumers receive unusable
+                paths. Set it under{' '}
                 <a href="#server" className="underline">
                   Server Configuration
                 </a>{' '}
@@ -277,8 +277,9 @@ export default function NotificationsConfiguration() {
           <DialogHeader>
             <DialogTitle>Delete channel?</DialogTitle>
             <DialogDescription>
-              <span className="font-medium">{pendingDelete?.name}</span> will be removed. Its rules
-              and delivery history will be lost. This can't be undone.
+              <span className="font-medium">{pendingDelete?.name}</span> will be removed, along with
+              its rules. Delivery history stays until the 7-day retention cleanup. This can't be
+              undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -506,7 +507,7 @@ function formatCondition(rule: NotificationRule): string {
     }
   }
   const cadence = typeof rule.cadence === 'string' ? rule.cadence : `cron ${rule.cadence.cron}`;
-  const time = rule.sendAt;
+  const time = typeof rule.cadence === 'string' ? ` ${rule.sendAt}` : '';
   const cond =
     rule.condition === 'always'
       ? ''

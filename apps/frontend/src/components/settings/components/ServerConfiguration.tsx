@@ -287,7 +287,8 @@ export default function ServerConfiguration({
                     Allow open registration
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    On: anyone can self-register a readonly account. Off: invite-only.
+                    On: anyone can self-register. New accounts get the default role below. Off:
+                    invite-only.
                   </p>
                 </div>
                 <Switch

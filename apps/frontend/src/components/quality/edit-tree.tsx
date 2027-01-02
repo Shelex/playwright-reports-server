@@ -88,6 +88,31 @@ function resolve(parent: Inheritance, node: EditorNode): Inheritance {
   };
 }
 
+function inheritedFromAncestors(
+  dashboard: QualityDashboard,
+  nodes: EditorNode[],
+  node: EditorNode
+): Inheritance {
+  const byId = new Map(nodes.map((entry) => [entry.id, entry]));
+  const ancestors: EditorNode[] = [];
+  let parentId = node.parentNodeId ?? null;
+  while (parentId) {
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    ancestors.unshift(parent);
+    parentId = parent.parentNodeId ?? null;
+  }
+  let inherited: Inheritance = {
+    bands: dashboard.defaultGradeBands ?? DEFAULT_GRADE_BANDS,
+    formula: dashboard.defaultFormula,
+    minOk: dashboard.defaultMinOkGrade,
+  };
+  for (const ancestor of ancestors) {
+    inherited = resolve(inherited, ancestor);
+  }
+  return inherited;
+}
+
 const EMPTY_PREVIEW: PreviewSummary = { passRate: 0, grade: 'F', isOk: false };
 
 function computeAllPreviews(
@@ -451,10 +476,11 @@ export function NodeConfigForm({
     onChange(nodes.map((n) => (n.id === node.id ? { ...n, ...changes } : n)));
   };
 
+  const inherited = inheritedFromAncestors(dashboard, nodes, node);
   const inheritsBands = !node.gradeBands;
-  const bands = node.gradeBands ?? dashboard.defaultGradeBands;
-  const formula = node.formula ?? dashboard.defaultFormula;
-  const minOk = node.minOkGrade ?? dashboard.defaultMinOkGrade;
+  const bands = node.gradeBands ?? inherited.bands;
+  const formula = node.formula ?? inherited.formula;
+  const minOk = node.minOkGrade ?? inherited.minOk;
 
   return (
     <div className="space-y-4 rounded-md border p-4">
@@ -509,7 +535,7 @@ export function NodeConfigForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__inherit__">Inherit ({dashboard.defaultFormula})</SelectItem>
+              <SelectItem value="__inherit__">Inherit ({inherited.formula})</SelectItem>
               <SelectItem value="lenient">Lenient (flakes count as pass)</SelectItem>
               <SelectItem value="strict">Strict (flakes count as fail)</SelectItem>
             </SelectContent>
@@ -527,7 +553,7 @@ export function NodeConfigForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__inherit__">Inherit ({dashboard.defaultMinOkGrade})</SelectItem>
+            <SelectItem value="__inherit__">Inherit ({inherited.minOk})</SelectItem>
             {(['S', 'A', 'B', 'C', 'D', 'F'] as const).map((g) => (
               <SelectItem key={g} value={g}>
                 {g} or better
