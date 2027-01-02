@@ -1,3 +1,5 @@
+import { stripPlaywrightCodeFrame } from '../code-frame.js';
+
 /**
  * Route a failure by error class, deciding how it's keyed:
  *   global - infra (server 5xx / network / browser); keyed by error message,
@@ -40,7 +42,7 @@ const RULES: Rule[] = [
 ];
 
 export function route(message: string | undefined): Route {
-  const text = message ?? '';
+  const text = stripPlaywrightCodeFrame(message ?? '');
   for (const rule of RULES) {
     if (rule.pattern.test(text)) {
       return { scope: rule.scope, errorClass: rule.errorClass };

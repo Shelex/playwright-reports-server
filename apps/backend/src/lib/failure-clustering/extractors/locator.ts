@@ -1,3 +1,5 @@
+import { stripPlaywrightCodeFrame } from '../../code-frame.js';
+
 const LOCATOR_LINE_RE = /^\s*Locator:\s*(.+?)\s*$/m;
 const CALL_LOG_WAITING_RE = /^\s*[-•]?\s*waiting for\s+(.+?)\s*$/m;
 const INLINE_LOCATOR_RE =
@@ -9,14 +11,16 @@ const POSITIONAL_REFINEMENT_RE = /\.(?:first\(\)|last\(\)|nth\([^()]*\)|describe
 
 export function extractLocator(message: string | undefined): string | undefined {
   if (!message) return undefined;
+  const text = stripPlaywrightCodeFrame(message);
+  if (!text) return undefined;
 
-  const explicit = LOCATOR_LINE_RE.exec(message);
+  const explicit = LOCATOR_LINE_RE.exec(text);
   if (explicit) return explicit[1].trim();
 
-  const waiting = CALL_LOG_WAITING_RE.exec(message);
+  const waiting = CALL_LOG_WAITING_RE.exec(text);
   if (waiting && INLINE_LOCATOR_RE.test(waiting[1])) return waiting[1].trim();
 
-  for (const line of message.split('\n')) {
+  for (const line of text.split('\n')) {
     const idx = line.search(INLINE_LOCATOR_RE);
     if (idx === -1) continue;
     return line.slice(idx).trim();

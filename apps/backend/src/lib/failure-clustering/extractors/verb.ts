@@ -1,4 +1,5 @@
 import { PLAYWRIGHT_VERBS, type PlaywrightVerb } from '@playwright-reports/shared';
+import { stripPlaywrightCodeFrame } from '../../code-frame.js';
 
 const EXPECT_LOCATOR_VERB_RE = /^(?:Error:\s*)?expect\([^)]+\)\.([A-Za-z]+)\(/m;
 const EXPECT_DOT_VERB_RE = /^(?:Error:\s*)?expect\.([A-Za-z]+):/m;
@@ -10,23 +11,25 @@ const KNOWN_VERBS = new Set<string>(PLAYWRIGHT_VERBS);
 
 export function extractVerb(message: string | undefined): PlaywrightVerb {
   if (!message) return 'unknown';
+  const text = stripPlaywrightCodeFrame(message);
+  if (!text) return 'unknown';
 
   // Strict-mode violation wins over verb detection - the assertion verb
   // (toBeVisible / toBe / …) is incidental; the real mechanism is that the
   // selector is ambiguous, and that's a single fix anchor regardless of the
   // verb that exposed it.
-  if (STRICT_MODE_RE.test(message)) return 'strictModeViolation';
+  if (STRICT_MODE_RE.test(text)) return 'strictModeViolation';
 
-  const locVerb = EXPECT_LOCATOR_VERB_RE.exec(message)?.[1];
+  const locVerb = EXPECT_LOCATOR_VERB_RE.exec(text)?.[1];
   if (locVerb && KNOWN_VERBS.has(locVerb)) return locVerb as PlaywrightVerb;
 
-  const dotVerb = EXPECT_DOT_VERB_RE.exec(message)?.[1];
+  const dotVerb = EXPECT_DOT_VERB_RE.exec(text)?.[1];
   if (dotVerb && KNOWN_VERBS.has(dotVerb)) return dotVerb as PlaywrightVerb;
 
-  const actVerb = LOCATOR_ACTION_VERB_RE.exec(message)?.[1];
+  const actVerb = LOCATOR_ACTION_VERB_RE.exec(text)?.[1];
   if (actVerb && KNOWN_VERBS.has(actVerb)) return actVerb as PlaywrightVerb;
 
-  if (TEST_TIMEOUT_BARE_RE.test(message)) return 'testTimeout';
+  if (TEST_TIMEOUT_BARE_RE.test(text)) return 'testTimeout';
 
   return 'unknown';
 }
