@@ -74,14 +74,6 @@ The skill lives at `packages/skill/skills/playwright-reports`. Install the whole
 /plugin install playwright-reports
 ```
 
-**Cross-harness**
-
-```bash
-npx skills add Shelex/playwright-reports-server --skill playwright-reports
-```
-
-Add `-g` to install at user scope instead of the current project.
-
 **Manual copy**
 
 Copy `packages/skill/skills/playwright-reports` to:

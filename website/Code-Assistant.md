@@ -71,26 +71,6 @@ pnpm --filter @shelex/pwrs-cli run build
 sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
 ```
 
-### Cross-harness
-
-The [skills CLI](https://github.com/vercel-labs/skills) installs the skill for Claude Code, Codex, Cursor, OpenCode, pi, and other agents it supports:
-
-```bash
-npx skills add Shelex/playwright-reports-server --skill playwright-reports
-```
-
-That installs into the current project. Add `-g` for user scope:
-
-```bash
-npx skills add Shelex/playwright-reports-server --skill playwright-reports -g
-```
-
-Target specific agents when needed:
-
-```bash
-npx skills add Shelex/playwright-reports-server --skill playwright-reports -a claude-code -a codex -a cursor -a opencode -a pi
-```
-
 ### Manual copy
 
 Copy the whole `playwright-reports` directory into the harness skill folder. Do not copy only `SKILL.md`.
