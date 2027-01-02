@@ -161,9 +161,9 @@ A practical pattern that's almost always a win regardless: run the strategy on *
 1. **Set up the registry:** add 2–3 models (mix providers/families if you'll try fusion/council), fill in cost rates, pick a Primary.
 2. **Pick one task** and switch its strategy. Assign roles (authors/judges/tiers/critic/reviser) to specific models, or leave them on the Primary.
 3. **Trigger a run** - upload a report, or retry existing analysis.
-4. **Open `Settings -> LLM Configuration -> LLM Queue`** and expand the task (`▸`). The per-role breakdown shows every child call: role, model, status, tokens, etc., with the **total cost** rolled up on the parent row.
+4. **Open `LLM Queue`** in the top nav and expand the task (`▸`). The per-role breakdown shows every child call: role, model, status, tokens, etc., with the **total cost** rolled up on the parent row.
 5. **Compare:** run the same report under `One-shot` and under your candidate strategy. Read both outputs; compare total cost and latency in the queue. Keep the one that's actually better for the buck or is good enough (the best is the enemy of good).
-6. **Reset counters** (LLM Queue -> Reset counters) to start clean (or just do own math).
+6. **Reset** on the LLM Queue usage card, then confirm with **Reset counters**, to start clean (or just do own math).
 
 Tips:
 - **diversity warning** on fusion/council is displayed not just to bring more yellow into dark lives - the reason is that same-model ensembles are just expensive one-shots.
@@ -172,7 +172,7 @@ Tips:
 
 ## Prompts
 
-The directives the strategies use (synthesizer, judge, critique, revise, scorer) are editable under `Settings -> LLM Configuration -> Prompts -> Routing role prompts`. The per-task system/instruction prompts live under **Task prompts** in the same place. Each falls back to a sensible built-in.
+The directives the strategies use (synthesizer, judge, critique, revise, scorer) are editable under `Settings -> LLM Configuration -> Prompts -> Routing role prompts`. The per-task prompts live under **Task prompts** in the same place: test analysis and project summary use a system prompt plus instructions, and report summary uses one Prompt field. Each falls back to a sensible built-in.
 
 ## See also
 

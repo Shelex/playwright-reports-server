@@ -28,6 +28,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { useConfig } from '@/hooks/useConfig';
 import { authHeaders } from '@/lib/auth';
 import { withBase } from '@/lib/url';
 import SettingsSectionHeader from './SettingsSectionHeader';
@@ -90,7 +91,9 @@ export default function OAuthConfiguration() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { data: siteConfig } = useConfig();
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const redirectBase = (siteConfig?.serverBaseUrl?.trim() || origin).replace(/\/+$/, '');
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -218,7 +221,7 @@ export default function OAuthConfiguration() {
                     </div>
 
                     <p className="text-xs text-muted-foreground font-mono break-all">
-                      Redirect URI: {origin}/api/auth/oauth/{id}/callback
+                      Redirect URI: {redirectBase}/api/auth/oauth/{id}/callback
                     </p>
 
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -306,8 +309,8 @@ export default function OAuthConfiguration() {
                       />
                       <p className="text-xs text-muted-foreground">
                         One per line. Restricts open sign-up to verified emails on these domains
-                        (subdomains included). Leave empty for no restriction. A direct invite
-                        always bypasses this.
+                        (subdomains included). Leave empty for no restriction. Invite-only
+                        provisioning requires a valid invite and does not apply this list.
                       </p>
                     </div>
 

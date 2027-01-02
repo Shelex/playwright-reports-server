@@ -46,7 +46,7 @@ export default defineConfig({
           { text: 'Analytics dashboard', link: '/Analytics-Dashboard' },
           { text: 'Regression tracking', link: '/Regression-Tracking' },
           { text: 'Test management & quarantine', link: '/Test-Management' },
-          { text: 'Report export (PDF)', link: '/Report-Export' },
+          { text: 'Report export and timeline', link: '/Report-Export' },
         ],
       },
       {

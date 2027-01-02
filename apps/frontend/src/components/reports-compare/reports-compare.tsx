@@ -46,7 +46,8 @@ export default function ReportsCompare() {
       <div className="space-y-4">
         <h1 className={title()}>Compare reports</h1>
         <p className="text-muted-foreground">
-          Open a report and use the <strong>Compare to</strong> button to pick a second report.
+          Open a report and use <strong>Compare with previous</strong>, or{' '}
+          <strong>Compare to…</strong> on a project's first report, to pick a second report.
         </p>
         <Link to="/reports" className="text-primary underline-offset-4 hover:underline">
           Back to reports

@@ -12,7 +12,7 @@ Two generic API formats, plus Cursor, which has its own protocol:
 
 - **Anthropic**: `https://api.anthropic.com/v1` (or a drop-in clone), auth via `x-api-key`. Uses the messages API with prompt caching. !NB - openRouter with opus or sonnet is still not an `anthropic` api format.  
 - **OpenAI-compatible**: any base URL implementing `/chat/completions` and `/models` with `Authorization: Bearer <key>`. That covers OpenAI itself, Azure OpenAI, OpenRouter, Groq, Together, Ollama, LM Studio, oMLX, vLLM, llama.cpp servers, and the long tail of "we promise to be cheaper" providers.
-- **Cursor**: the official [Cloud Agents API](https://cursor.com/docs/cloud-agent/api/endpoints) at `https://api.cursor.com` with a `crsr_…` key. Cursor has no chat-completions endpoint, so each analysis creates a no-repo Cloud Agent, polls its run until it finishes, reads the final reply, and deletes the agent. Tradeoffs: 30-60s+ per call instead of a few seconds, usage is billed as Cloud Agent usage on your Cursor plan, `temperature` and `max output tokens` are ignored, token counts are estimated, and at most 5 screenshots go per prompt. Start with `Parallel requests = 1`. Calls still time out after 5 minutes. Test connection checks the key (`GET /v1/me`) and that the model id is in `GET /v1/models`; it does not start an agent. Leave Model empty to use your Cursor default model.
+- **Cursor**: the official [Cloud Agents API](https://cursor.com/docs/cloud-agent/api/endpoints) at `https://api.cursor.com` with a `crsr_…` key. Cursor has no chat-completions endpoint, so each analysis creates a no-repo Cloud Agent, polls its run until it finishes, reads the final reply, and deletes the agent. Tradeoffs: 30-60s+ per call instead of a few seconds, usage is billed as Cloud Agent usage on your Cursor plan, `temperature` and `max output tokens` are ignored, token counts are estimated, and at most 5 screenshots go per prompt. Start with `Parallel requests = 1`. Calls still time out after 5 minutes. Test connection checks the key (`GET /v1/me`) and that the model id is in `GET /v1/models`; it does not start an agent. A model id is required; pick one from Bulk-import (for example `auto-smart`).
 
 > "Provider" here means the **API format**, not the brand on the payment check, e.g. if you're gambling tokens with OpenRouter - pick OpenAI-compatible. Cursor is a separate entry because it has no chat endpoint at all.
 
@@ -29,7 +29,7 @@ The **Enable LLM features** checkbox in the header stays greyed out until a Prim
 
 ### Bulk-import & discovery
 
-Adding models one by one gets old fast when a provider serves dozens. **Import models** (in the Models section) lists a provider's catalog and adds several at once: enter the provider format, base URL, and key, and the server queries the provider (the same `/models` listing it probes for context windows). Pick the ones you want and import them in one go - **context window and input/output cost rates are pre-filled** from the provider's metadata when it exposes them (e.g. OpenRouter pricing), so you don't hand-copy numbers. Imported models land disabled; enable and pick a Primary as usual.
+Adding models one by one gets old fast when a provider serves dozens. **Bulk-import** (in the Models section) lists a provider's catalog and adds several at once: enter the provider format, base URL, and key, and the server queries the provider (the same `/models` listing it probes for context windows). Pick the ones you want and import them in one go - **context window and input/output cost rates are pre-filled** from the provider's metadata when it exposes them (e.g. OpenRouter pricing), so you don't hand-copy numbers. Imported models land disabled; enable and pick a Primary as usual.
 
 Optionally flip **Use fallback chain**: when a call fails, the next enabled model catches it (the Primary stays primary).
 
@@ -48,7 +48,7 @@ Two things make a model "reliable" for this app:
 
 ## Per-task temperatures
 
-Three tasks, three temperatures - set **per model**. Defaults below.
+Three tasks, three temperatures - set **per model**. Each model's values are used whenever that model runs the task, including when it is not the Primary. Defaults below.
 
 | Task | Default | What it does |
 |------|---------|--------------|
@@ -83,7 +83,7 @@ LLM work runs through a queue.
 - **Retries:** 3 attempts per HTTP call with exponential backoff plus jitter, because retry storms are not good.
 - **Reuse:** if a test fails again with the same error signature, the prior analysis is reused for free (zero tokens, can you believe it). Reuse is **skipped** when (a) you clicked Retry, (b) feedback was added after the analysis, (c) the source analysis is older than 7 days, or (d) the same signature has recurred more than 5 times.
 
-The **LLM Queue page** (Settings -> LLM Configuration -> "LLM Queue") shows tasks, per-model token usage, and an estimated **cost** per task - assuming you specified your model rates. A task with child calls expands (`▸`) into its per-role breakdown - model, status, tokens, duration, scorer score, per-role cost - so you can see exactly which model spent your money (multi-model [routing](./LLM-Routing) strategies, and the **Screenshot** vision pre-step on test analysis). And a **Reset counters** control for when you want the dashboard to start the math over (after switching models, or to pretend the casino bill never happened).
+The **LLM Queue** page is a top-level nav item (`/llm-queue`). It shows tasks, per-model token usage, and an estimated **cost** per task - assuming you specified your model rates. A task with child calls expands (`▸`) into its per-role breakdown - model, status, tokens, duration, scorer score, per-role cost - so you can see exactly which model spent your money (multi-model [routing](./LLM-Routing) strategies, and the **Screenshot** vision pre-step on test analysis). The usage card has a **Reset** button; confirming it uses **Reset counters** when you want the dashboard to start the math over (after switching models, or to pretend the casino bill never happened).
 
 ## Project-level analysis
 
@@ -95,7 +95,7 @@ Reuse rules do **not** apply to project summaries. They're always recomputed, be
 
 ## Custom prompts
 
-`Settings -> LLM Configuration -> Prompts` has two groups. **Task prompts** override the three task templates (system + instructions); **Routing role prompts** override the directives the multi-model strategies bark at each other (synthesizer, judge, critique, revise, scorer - see [LLM routing](./LLM-Routing)). Each task template supports `{{var}}` substitution with a per-template allowlist:
+`Settings -> LLM Configuration -> Prompts` has two groups. **Task prompts** override the task templates: test analysis and project summary each have a system prompt and task instructions, and report summary has a single **Prompt** field. **Routing role prompts** override the directives the multi-model strategies bark at each other (synthesizer, judge, critique, revise, scorer - see [LLM routing](./LLM-Routing)). Each task template supports `{{var}}` substitution with a per-template allowlist:
 
 | Template | Allowed `{{vars}}` |
 |----------|--------------------|

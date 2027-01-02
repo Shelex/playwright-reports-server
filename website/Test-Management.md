@@ -15,7 +15,7 @@ Flakiness is a **status instability**, not raw fail rate. A test that fails ever
 | Warning Threshold (%) | `2` | Score above this puts the test in the "Flaky" tier (yellow). |
 | Quarantine Threshold (%) | `5` | Score above this is "Critical" (red), and triggers auto-quarantine if you've turned it on. |
 | Auto-Quarantine Tests | `false` | When on, tests crossing the quarantine threshold are quarantined automatically. The reason references the score. |
-| Minimum Runs for Evaluation | `1` | Below this many runs in the window, no score is computed. Raise to `5` or `10` on noisy projects so a fresh test bad run doesn't immediately label a test "Critical". |
+| Minimum Runs for Flakiness Evaluation | `1` | Below this many runs in the window, no score is computed. Raise to `5` or `10` on noisy projects so a fresh test bad run doesn't immediately label a test "Critical". **Reset to Defaults** in the UI sets this field to `5`. |
 | Evaluation Window (Days) | `30` | Let's have a bit of forgiveness at least somewhere. |
 
 Tiers shown in the UI:

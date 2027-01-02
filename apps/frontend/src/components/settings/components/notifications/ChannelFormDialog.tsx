@@ -290,9 +290,8 @@ export function ChannelFormDialog({
             <div className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs">
               <p className="font-medium">⚠ Set Server Base URL before saving</p>
               <p className="text-muted-foreground mt-0.5">
-                Without an absolute origin in <em>Server Configuration</em>, Slack will reject
-                buttons (<code>invalid_blocks</code>) and webhook payloads will have unusable
-                relative URLs.
+                Without an absolute origin in <em>Server Configuration</em>, Slack buttons with
+                relative URLs are dropped and webhook payloads will have unusable relative URLs.
               </p>
             </div>
           )}

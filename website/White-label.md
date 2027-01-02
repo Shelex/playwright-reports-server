@@ -1,6 +1,6 @@
 # UI white-label
 
-Make the self-hosted instance look like your team's tool, not someone else's. Configured from `Settings -> Server Configuration` in the UI, or by `PATCH /api/config` if you'd rather script it.
+Make the self-hosted instance look like your team's tool, not someone else's. Configured from `Settings -> General` (the Server Configuration card) in the UI, or by `PATCH /api/config` if you'd rather script it.
 
 ## What you can change
 

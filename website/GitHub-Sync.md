@@ -2,7 +2,7 @@
 
 A scheduled fetcher that pulls Playwright report artifacts out of a GitHub Actions workflow and uploads them as native reports. Use it when your CI already produces `playwright-report` artifacts and you'd rather not edit the workflow file again because of security policies or religious beliefs.  
 
-Configured from `Settings -> Schedules -> GitHub Sync`. You can run multiple syncs side by side, each pointing at a different repo with its own schedule and token. They don't interfere with each other.
+Configured from `Settings -> GitHub Sync`. You can run multiple syncs side by side, each pointing at a different repo with its own schedule and token. They don't interfere with each other.
 
 ## Setting up a sync
 
@@ -61,7 +61,7 @@ export GITHUB_TOKEN="$(gh auth token)"
 
 ## What you'll see
 
-On each cron tick, the sync lists workflow runs since the start date, filters artifacts by the regex, skips anything it's already imported (so it's safe to re-run), downloads what's left, and uploads each as a native report. Templates resolve per artifact. Storage backend (`fs` / `s3` / `azure`) is whatever you configured globally; sync is just a producer.
+On each cron tick, the sync lists the newest 200 completed workflow runs since the start date, filters artifacts by the regex, skips anything it's already imported (so it's safe to re-run), downloads what's left, and uploads each as a native report. A normal scan also stops at the first run whose matching artifacts are already synced, expired, or abandoned. Templates resolve per artifact. Storage backend (`fs` / `s3` / `azure`) is whatever you configured globally; sync is just a producer.
 
 ## Common setups
 
@@ -69,7 +69,7 @@ On each cron tick, the sync lists workflow runs since the start date, filters ar
 
 **Branch-segregated reports.** Template `${branch}` (or `${match1}:${branch}`) so PR runs and main runs land in different projects. PR noise stops drowning your main-branch trends.
 
-**Backfill.** Set Start date far in the past and save. The next tick imports everything matching since then.
+**Backfill.** Set Start date far in the past and save. Each scan still looks at the newest 200 completed runs only. Use **Rescan** on the sync to run a full scan of those newest 200 runs, including artifacts that previously failed. Older runs outside that window are not imported.
 
 ## See also
 

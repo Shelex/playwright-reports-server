@@ -30,7 +30,16 @@ const outcomeVariant: Record<
   unknown: 'secondary',
 };
 
-const outcomeLabel = (raw?: string, classified?: DiffOutcome): string => raw ?? classified ?? '-';
+const OUTCOME_LABELS: Record<DiffOutcome, string> = {
+  pass: 'Pass',
+  fail: 'Fail',
+  flaky: 'Flaky',
+  skipped: 'Skipped',
+  unknown: 'Unknown',
+};
+
+const outcomeLabel = (raw?: string, classified?: DiffOutcome): string =>
+  classified ? OUTCOME_LABELS[classified] : (raw ?? '-');
 
 function OutcomeCell({
   outcome,
@@ -49,7 +58,9 @@ function OutcomeCell({
   const href = servedTestUrl(reportUrl, testId);
   return (
     <div className="inline-flex items-center gap-1.5">
-      <Badge variant={outcomeVariant[outcome]}>{outcomeLabel(raw, outcome)}</Badge>
+      <Badge variant={outcomeVariant[outcome]} title={raw}>
+        {outcomeLabel(raw, outcome)}
+      </Badge>
       {href && (
         <a
           href={href}
