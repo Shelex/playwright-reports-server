@@ -10,7 +10,7 @@ What you get:
 - **Overview and Analytics dashboards**: statuses, pass-rate trends, slow tests, failure categories, failure clusters.
 - **Test flakiness & quarantine**: score test stability, optionally skip the noisiest.
 - **LLM failure analysis**: pick any OpenAI-compatible or Anthropic-format provider; analyses surface inline on each report and on the dashboard. Bring your own token casino.
-- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus the `playwright-reports` skill exposes failure context to Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, and other harnesses. See [Install the code assistant skill](#install-the-code-assistant-skill).
+- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus the `playwright-reports` skill exposes failure context to Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, and other assistants. See [Install the code assistant skill](#install-the-code-assistant-skill).
 - **Notifications**: send report details and summaries to Slack or any webhook. Event rules on upload, schedule rules on cron, delivery log. See [notifications docs](https://shelex.github.io/playwright-reports-server/Notifications).
 - **Pluggable storage**: local filesystem, S3-compatible, or Azure Blob, see [storage docs](https://shelex.github.io/playwright-reports-server/Storage).
 - **Granular cleanup**: retention rules per artifact type - traces, videos, screenshots, whole report folders, or records and history.  See [cleanup docs](https://shelex.github.io/playwright-reports-server/Cleanup).
