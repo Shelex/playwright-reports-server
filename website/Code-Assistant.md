@@ -1,6 +1,6 @@
 # Code assistant
 
-Give a coding agent (Claude Code, Mistral Vibe, Codex, Cursor, Continue, Copilot Chat, other "harness" that is shipping next week) access to your reports data. Instead of inventing what went wrong, the agent has access to test history, LLM analyses, your feedback, and failure clusters from the server.
+Give a coding assistant (Claude Code, Mistral Vibe, Codex, Cursor, Continue, Copilot Chat, or another assistant that is shipping next week) access to your reports data. Instead of inventing what went wrong, the agent has access to test history, LLM analyses, your feedback, and failure clusters from the server.
 
 Two pieces responsible for this:
 
@@ -45,7 +45,7 @@ The canonical copy lives at [`packages/skill/skills/playwright-reports`](https:/
 - `.claude/skills/playwright-reports` (Claude Code)
 - `.grok/skills/playwright-reports` (Grok Build terminal)
 
-Those links help people working in this clone. Harnesses discover skills from the project they are opened in, or from the user home, so other projects still need an install.
+Those links help people working in this clone. Assistants discover skills from the project they are opened in, or from the user home, so other projects still need an install.
 
 ### Claude Code
 
@@ -73,9 +73,9 @@ sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
 
 ### Manual copy
 
-Copy the whole `playwright-reports` directory into the harness skill folder. Do not copy only `SKILL.md`.
+Copy the whole `playwright-reports` directory into the assistant skill folder. Do not copy only `SKILL.md`.
 
-| Harness | User folder | Project folder |
+| Assistant | User folder | Project folder |
 |---------|-------------|----------------|
 | Claude Code | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
 | Codex, Cursor, OpenCode, pi | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
@@ -87,7 +87,7 @@ From a clone of this repo:
 cp -R packages/skill/skills/playwright-reports ~/.agents/skills/playwright-reports
 ```
 
-Swap the destination for the folder in the table. Restart or reload the harness after the copy so it picks up the skill.
+Swap the destination for the folder in the table. Restart or reload the assistant after the copy so it picks up the skill.
 
 Now ask the agent things like:
 
