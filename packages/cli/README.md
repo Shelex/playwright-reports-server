@@ -27,10 +27,32 @@ pnpm --filter @shelex/pwrs-cli run build
 node packages/cli/dist/bin.js --help
 ```
 
-For Claude Code skill integration in a dev checkout, symlink the local build onto your `$PATH` so the skill's `Bash(pwrs-cli *)` permission resolves it:
+For a local checkout, put the build on `PATH` so the assistant can run `pwrs-cli`. The built `dist/bin.js` is not executable by itself, so the command on `PATH` has to call `node`.
+
+macOS and Linux, from the repo root:
 
 ```bash
-sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
+mkdir -p "$HOME/.local/bin"
+printf '%s\n' '#!/usr/bin/env bash' "exec node \"$(pwd)/packages/cli/dist/bin.js\" \"\$@\"" > "$HOME/.local/bin/pwrs-cli"
+chmod +x "$HOME/.local/bin/pwrs-cli"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Windows PowerShell, from the repo root:
+
+```powershell
+$binDir = Join-Path $env:USERPROFILE ".local\bin"
+New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+$cli = (Resolve-Path "packages\cli\dist\bin.js").Path
+@"
+@echo off
+node "$cli" %*
+"@ | Set-Content -Path (Join-Path $binDir "pwrs-cli.cmd") -Encoding ascii
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not (($userPath -split ";") -contains $binDir)) {
+  [Environment]::SetEnvironmentVariable("Path", "$binDir;$userPath", "User")
+}
+$env:Path = "$binDir;$env:Path"
 ```
 
 ## Configure

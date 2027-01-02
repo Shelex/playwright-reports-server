@@ -139,12 +139,36 @@ User installs use the platform home directory. On Linux and macOS that is `~`. O
 
 On Windows, ZCode reads `HOME` when that variable is set. `pwrs-cli skill install zcode` follows the same rule. Cursor also reads `~/.agents/skills` and `%USERPROFILE%\.agents\skills`. OpenCode, pi, Copilot, and several other assistants also read those shared folders. The table is the folder this command writes.
 
-To build the CLI from source locally:
+To build the CLI from source locally, put that build on `PATH` so the assistant can run `pwrs-cli`. The built `dist/bin.js` is not executable by itself, so the command on `PATH` has to call `node`.
+
+macOS and Linux, from the repo root:
 
 ```bash
 pnpm install
 pnpm --filter @shelex/pwrs-cli run build
-sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
+mkdir -p "$HOME/.local/bin"
+printf '%s\n' '#!/usr/bin/env bash' "exec node \"$(pwd)/packages/cli/dist/bin.js\" \"\$@\"" > "$HOME/.local/bin/pwrs-cli"
+chmod +x "$HOME/.local/bin/pwrs-cli"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Windows PowerShell, from the repo root:
+
+```powershell
+pnpm install
+pnpm --filter @shelex/pwrs-cli run build
+$binDir = Join-Path $env:USERPROFILE ".local\bin"
+New-Item -ItemType Directory -Force -Path $binDir | Out-Null
+$cli = (Resolve-Path "packages\cli\dist\bin.js").Path
+@"
+@echo off
+node "$cli" %*
+"@ | Set-Content -Path (Join-Path $binDir "pwrs-cli.cmd") -Encoding ascii
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not (($userPath -split ";") -contains $binDir)) {
+  [Environment]::SetEnvironmentVariable("Path", "$binDir;$userPath", "User")
+}
+$env:Path = "$binDir;$env:Path"
 ```
 
 #### Manual copy
