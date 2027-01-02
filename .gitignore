@@ -17,6 +17,8 @@
 # production
 **/build
 **/dist
+# Copied into the CLI package at build time from packages/skill
+packages/cli/skills
 
 # misc
 .DS_Store

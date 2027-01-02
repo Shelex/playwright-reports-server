@@ -74,6 +74,17 @@ The skill lives at `packages/skill/skills/playwright-reports`. Install the whole
 /plugin install playwright-reports
 ```
 
+**pwrs-cli**
+
+After installing `@shelex/pwrs-cli`:
+
+```bash
+pwrs-cli skill install <assistant>
+pwrs-cli skill install <assistant> --scope project
+```
+
+`<assistant>` is `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. The default scope is user. The command copies the whole skill directory and prints the destination.
+
 **Manual copy**
 
 Copy `packages/skill/skills/playwright-reports` to:

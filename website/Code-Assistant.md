@@ -56,6 +56,29 @@ Those links help people working in this clone. Assistants discover skills from t
 
 That's it. The `playwright-reports` skill is now registered.
 
+### Install with `pwrs-cli`
+
+The CLI ships the whole skill directory. After `pwrs-cli` is on `$PATH`:
+
+```bash
+pwrs-cli skill install <assistant>
+```
+
+`<assistant>` is one of `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. The default scope is user. Pass `--scope project` to install into the current project:
+
+```bash
+pwrs-cli skill install cursor
+pwrs-cli skill install cursor --scope project
+```
+
+The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the files and destination. An unknown assistant fails with the supported names.
+
+| Assistant | User install | Project install (`--scope project`) |
+|-----------|--------------|-------------------------------------|
+| `claude` | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
+| `codex`, `cursor`, `opencode`, `pi` | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
+| `grok` | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
+
 Want to build it from source locally?
 
 ```

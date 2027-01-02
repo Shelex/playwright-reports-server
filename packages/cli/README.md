@@ -116,6 +116,21 @@ pwrs-cli --version                            Print CLI version
 pwrs-cli help <command>                       Per-command usage (e.g. `help test`)
 ```
 
+Skill install:
+
+```
+pwrs-cli skill install <assistant> [--scope user|project]
+                                              Copy the playwright-reports skill for one assistant
+```
+
+`<assistant>` is `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. Default scope is user. The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the destination. An unknown assistant fails with the supported names.
+
+| Assistant | User | Project (`--scope project`) |
+|-----------|------|-----------------------------|
+| `claude` | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
+| `codex`, `cursor`, `opencode`, `pi` | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
+| `grok` | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
+
 Environment overrides (always win over saved config):
 
 ```
@@ -306,4 +321,4 @@ The one hard cap is the per-report failed-test list:
 
 ## Code assistant skill
 
-The skill lives at `packages/skill/skills/playwright-reports` and is packaged for Claude Code under `packages/skill/.claude-plugin/plugin.json`. Install the whole skill directory. See the root `readme.md` ("Install the code assistant skill") and [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant) for install instructions.
+The skill lives at `packages/skill/skills/playwright-reports` and is packaged for Claude Code under `packages/skill/.claude-plugin/plugin.json`. The published CLI also ships that directory so `pwrs-cli skill install <assistant>` can copy it. Install the whole skill directory. See the root `readme.md` ("Install the code assistant skill") and [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant) for install instructions.
