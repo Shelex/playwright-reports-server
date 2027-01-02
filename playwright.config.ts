@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: [
     ['blob', { outputFile: 'test-results/blob.zip' }],
     [
-      '@playwright-reports/reporter',
+      '@shelex/playwright-reporter',
       {
         enabled: process.env.CI === 'true',
         url: 'https://demo.shelex.dev',

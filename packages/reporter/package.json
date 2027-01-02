@@ -1,5 +1,5 @@
 {
-  "name": "@playwright-reports/reporter",
+  "name": "@shelex/playwright-reporter",
   "version": "3.0.0",
   "description": "Reporter that uploads your blob reports to playwright reports server",
   "main": "dist/index.js",
@@ -33,12 +33,20 @@
   },
   "author": "Oleksandr Shevtsov <ovr.shevtsov@gmail.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shelex/playwright-reports-server.git",
+    "directory": "packages/reporter"
+  },
   "files": [
     "dist/**",
     "readme.md",
     "LICENSE",
     "package.json"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "peerDependencies": {
     "@playwright/test": "^1.65.0"
   },

@@ -23,7 +23,7 @@ npx --package=@shelex/pwrs-cli pwrs-cli --help
 
 ```bash
 pnpm install
-pnpm --filter pwrs-cli run build
+pnpm --filter @shelex/pwrs-cli run build
 node packages/cli/dist/bin.js --help
 ```
 

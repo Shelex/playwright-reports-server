@@ -26,7 +26,7 @@ What you get:
 ### Prerequisites
 
 - Node.js v24+
-- pnpm v9+
+- pnpm v11+
 
 ### Install & run
 
