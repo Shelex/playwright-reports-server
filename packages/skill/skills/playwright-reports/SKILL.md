@@ -2,6 +2,13 @@
 name: playwright-reports
 description: Pull Playwright Reports Server context - failing tests, flakiness, run history, failure clusters, and LLM-written analyses. Trigger on mentions of a failing test, flaky run, `.spec.ts` file under suspicion, a CI reportId, "what failed in the last run", "why is X failing", or aggregate questions like "what's flaky this week" / "compare last two reports".
 allowed-tools: Bash(pwrs-cli test:*), Bash(pwrs-cli report:*), Bash(pwrs-cli cluster:*), Bash(pwrs-cli project:*), Bash(pwrs-cli tag:*), Bash(pwrs-cli category:*), Bash(pwrs-cli stats:*), Bash(pwrs-cli ping:*), Bash(pwrs-cli attachment:*), Bash(pwrs-cli regression:*), Bash(pwrs-cli help:*), Bash(pwrs-cli --help), Bash(pwrs-cli --version)
+metadata:
+  author: shelex
+  tags:
+    - playwright
+    - testing
+    - flakiness
+    - failure-analysis
 ---
 
 <!-- cspell:words pwrs unclustered quarantineable -->
@@ -15,6 +22,29 @@ Access to the Playwright Reports Server. Every command returns JSON; error messa
 **Skip this skill for** writing new tests, modifying `playwright.config.ts`, running tests locally, or any task that doesn't touch historical run data.
 
 The CLI is read-only. Write commands (`analysis-submit`, `summary-submit`, `feedback`) live in `authoring.md` and are loaded only when the user explicitly asks to author or dissent.
+
+## Purpose
+
+This skill pulls Playwright Reports Server context - failing tests, flakiness, run history, failure clusters, and LLM-written analyses - so historical run data can be read through `pwrs-cli`. Use it when the user asks why a test is failing, what's flaky, what changed between runs, or any aggregate question over a time window.
+
+## Prerequisites
+
+One-time setup (server URL, API token, default project) is documented in `setup.md`. Load that file only if the user asks about configuring `pwrs-cli`. The model should not need setup during normal invocations.
+
+- `pwrs-cli` must be installed and on `PATH`.
+- The CLI needs a configured server URL, and an API token when the server requires auth. Saved config lives in `~/.config/pwrs-cli/config.json`. `PWRS_SERVER_URL` and `PWRS_API_TOKEN` override the saved config.
+- `PWRS_PROJECT` can default `--project`. Explicit `--project` still wins. Check whether it is set via `pwrs-cli config get`.
+- `pwrs-cli ping` returns `{ ok, server, tokenConfigured, latencyMs, … }` and is the sanity check for server, token, and latency.
+
+## Limitations
+
+- Skip this skill for writing new tests, modifying `playwright.config.ts`, running tests locally, or any task that doesn't touch historical run data.
+- The CLI is read-only. Write commands live in `authoring.md` and are loaded only when the user explicitly asks to author or dissent. Never overwrite a persisted analysis without that explicit ask.
+- Do not assume project names. Projects are named by the reporter config; start from `project list` output.
+- Time-windowed commands take `--from` / `--to` as ISO dates. There is no `--since` flag.
+- `report compare` and `report brief` take UUID `reportId`s, not `#479`-style displayNumbers. Use `report resolve` to convert. `compare` also accepts `latest` / `prev`.
+- Full `report brief --with-failures` on a 50-failure report is about 100 KB. Use it sparingly.
+- `pwrs-cli attachment` is HEAD-by-default and returns URL, status, content type, and bytes. Fetch the body only when the agent must read it.
 
 ## Quick reference
 
@@ -270,6 +300,21 @@ All time-windowed commands take `--from` / `--to` as ISO dates (`YYYY-MM-DD` or 
 pwrs-cli ping
 ```
 Returns `{ ok, server, tokenConfigured, latencyMs, … }`. Use this when a command unexpectedly fails to distinguish config issues from real query failures.
+
+## Troubleshooting
+
+Failed calls emit `{"success": false, "error": "…", "kind": "http|config|unknown", …}` on stderr and exit non-zero. Parse both stdout and stderr.
+
+| Error | Cause | Solution |
+|---|---|---|
+| A command unexpectedly fails | Config issue, or a real query failure | Run `pwrs-cli ping`. It returns `{ ok, server, tokenConfigured, latencyMs, … }` and distinguishes the two. |
+| `tokenConfigured: false` and later calls return 401 | The server requires auth and no token is set | Load `setup.md` only if the user asks about configuring `pwrs-cli`. Otherwise report that the token is missing. |
+| `report brief` or `report compare` rejects the id | A `#479`-style displayNumber was passed instead of a UUID `reportId` | Run `pwrs-cli report resolve 479` and use the matching `reportId`. |
+| `--failure-category` does not match | Category values are heuristic-emitted strings | Run `pwrs-cli category list` first for exact spellings. |
+| A list looks truncated | `hasMore: true` on a paginated command | Pass `--offset` (where supported) or raise `--limit`. |
+| A relative date range is rejected or ignored | Time-windowed commands take `--from` / `--to`; there is no `--since` flag | Compute ISO dates (`YYYY-MM-DD` or a full ISO timestamp) yourself. |
+| `llmAnalysis: null` on a failing run | Analysis has not been generated yet | Pull `pwrs-cli test failure-context` and reason from the `evidence` envelope rather than waiting. |
+| Results span the wrong project, or none | Project names were guessed, or `--project` was omitted across multiple projects | Run `pwrs-cli project list` and use an exact name from that list. |
 
 ## Loading the other docs
 
