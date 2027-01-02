@@ -46,35 +46,9 @@ One-time setup (server URL, API token, default project) is documented in `setup.
 - Full `report brief --with-failures` on a 50-failure report is about 100 KB. Use it sparingly.
 - `pwrs-cli attachment` is HEAD-by-default and returns URL, status, content type, and bytes. Fetch the body only when the agent must read it.
 
-## Quick reference
+## Commands
 
-| Goal | Command | Returns |
-|---|---|---|
-| Triage a known test | `pwrs-cli test brief <testId>` | signals + latest failure + LLM analysis + cluster |
-| Triage a whole report | `pwrs-cli report brief <reportId>` | stats + cluster summary + sample failures |
-| Latest report (sugar) | `pwrs-cli report latest [--project p]` | same as `report brief` on the most recent |
-| Find by test name | `pwrs-cli test find "fragment"` | `matches[].testId` |
-| Find by file path | `pwrs-cli test from-file <path>[:line]` | `matches[].testId`, line-ranked |
-| What's flaky now | `pwrs-cli test search --tier flaky` | filtered test roster |
-| What ran in a window | `pwrs-cli report list --from --to` | paginated reports |
-| Active failure clusters | `pwrs-cli cluster list` | top clusters by impact |
-| All clusters incl. resolved | `pwrs-cli cluster list --include-resolved` | full list with lifecycle state |
-| Drill into a cluster | `pwrs-cli cluster brief <id>` | full member roster |
-| Active regressions (broke recently) | `pwrs-cli regression list [--active] [--sort impact\|recent\|oldest]` | tests in green→red state with commit attribution |
-| Diff two reports | `pwrs-cli report compare A B` | newlyFailed / fixed / stillFailing / … |
-| Per-run history of a test | `pwrs-cli test history <testId>` | runs + signatureGroups |
-| Verdict on a report | `pwrs-cli report summary <id>` | persisted LLM summary + verdict |
-| Project health digest | `pwrs-cli project summary` | persisted LLM project summary + verdict |
-| Numeric stats | `pwrs-cli stats --from --to` | pass rate, trends, slowest |
-| Raw failure evidence | `pwrs-cli test failure-context <id> --report-id <r>` | typed evidence envelope |
-| Inspect the prompt we sent | `pwrs-cli test analysis-prompt <id> --report-id <r>` | verbatim prompt + response |
-| Full LLM markdown | `pwrs-cli test analysis <testId>` | unmodified analysis |
-| `#479` → UUID | `pwrs-cli report resolve 479` | matching reportIds |
-| Discover projects/tags/categories | `pwrs-cli project list` / `tag list` / `category list` | string arrays |
-| Attachment metadata | `pwrs-cli attachment <url>` | URL + content-type + bytes (HEAD) |
-| Sanity check | `pwrs-cli ping` | server + token + latency |
-
-All list-returning commands carry `total` + `hasMore`. Defaults: `report list`/`test search`/`report compare` = 20, `cluster list` = 10, `test history` = 20 (max 50), `regression list` = 25 (max 200). For exact flags run `pwrs-cli help <group>` or `pwrs-cli <command> --help`.
+Read `references/quick-reference.md` when you need the command for a goal, a list default, or a return shape. Run the workflows below for the commands themselves.
 
 ## Project identification
 
@@ -199,96 +173,7 @@ Decision rules - apply top-to-bottom. Field shapes live in the workflow section 
 9. **`llmAnalysis.rootCause` present** → start from this hypothesis. Use `test analysis` for the unmodified markdown, `test analysis-prompt` to inspect what the model saw.
 10. **`llmAnalysis: null` with a failing run** → analysis hasn't been generated. Pull `test failure-context` and reason from `evidence` yourself rather than waiting.
 
-### Cluster anchors
-
-`cluster.anchor` is the deterministic fix target, discriminated by `anchor.kind`:
-
-- `fixture` → `{verb, phase, filePath}` - a `beforeAll`/`beforeEach`/`afterAll`/`afterEach` hook failed and cascaded. Fix the hook once.
-- `selector` → `{verb, selector}` - N tests share a failing Playwright locator. Usually one UI drift breaking many tests; fix the selector or the element.
-- `frame` → `{verb, frame}` - N tests crash at the same `file:line` of app code. The frame is the literal fix location.
-- `signature` → `{verb, signature}` - N tests share a normalized error signature but no extractable fixture/selector/frame. Usually a deep-stack pattern (timeouts, framework errors) the extractors can't pin to one line. No single fix location - start from `sampleError` + the per-member `failure-context`, and look for a common cause (shared timeout budget, flaky dependency, infra).
-- `unmatched` → `{testId, fileId, project}` - no extractable shared mechanism. Treat as a single-test failure; the cluster only groups repeated occurrences of the same test.
-
-Each cluster carries `confidence: 'high' | 'medium' | 'low'`. `cluster list` returns anchor + counts only - drill into `cluster brief <id>` for the full membership. In `test brief`, `cluster.otherTests` is capped at 5; when `cluster.otherTestsTruncated: true`, use `cluster brief` for the full roster (`cluster.otherTestsTotal` is the true size).
-
-### Cluster lifecycle
-
-`lifecycle`: `active` (recent failures, not resolved) | `resolved` (fix landed or auto-resolved; carries `resolution: {resolvedAt, note?, manual}`) | `unattributed` (no override, treated as active). `cluster list` returns active only; pass `--include-resolved` for all. If resolved + failures reappeared → `cluster reopen`. If `resolution.note` is set, read it first.
-
-### Verdict vocabularies
-
-| Source | Field | Values |
-|---|---|---|
-| `report summary` | `summary.llmSummaryStructured.verdict` | `isolated` / `clustered` / `widespread` / `systemic` |
-| `project summary` | `summary.structured.verdict` | `healthy` / `stabilizing` / `degrading` / `failing` |
-
-`structured.sections[].codeRefs[]` carry pre-resolved `{ kind, testId?, fileId?, filePath?, line? }` pointers - jump straight to the implicated tests/files.
-
-### Regressions
-
-A **regression** is a tracked green → red state transition for one test - different from a chronic flake. The server records it on the failing run, closes it on the next passing run, and attributes the breakage to the commit that landed in between (when git metadata is available).
-
-#### When to reach for it
-
-| Question | Command |
-|---|---|
-| "Did this deploy break anything?" | `pwrs-cli regression list --active --sort recent` |
-| "What's been broken longest?" | `pwrs-cli regression list --active --sort oldest` |
-| "What recovered this week?" | `pwrs-cli regression list --resolved --from <date>` |
-| "Is *this* test a regression or chronic flake?" | `pwrs-cli test brief <testId>` → read `regression` field |
-| "Did one commit break multiple tests?" | `pwrs-cli cluster brief <id>` → read `regressionContext.sharedRegressionCommit` |
-| "What's the regression load right now?" | `pwrs-cli stats` → `regressions: { active, newInWindow, resolvedInWindow, medianMttrDays }` |
-
-`--active` (still failing) and `--resolved` (closed) are mutually exclusive; omit both to see everything. Sort defaults to `impact` = `failureCount × daysOpen`.
-
-#### Cross-command surfacing
-
-The same regression signal threads through every brief - you usually don't need a separate `regression list` call:
-
-- `test brief.regression` - `null` when the test isn't currently regressed. When set: `{ regressedAtCommit, lastGreenCommit, daysOpen, failureCount, flakyCount, regressedAtReportId, lastGreenReportId }`. The commit pair is your bisect window.
-- `cluster brief.regressionContext` - `null` when no cluster member is regressed. When set: `{ membersInRegression, totalMembers, sharedRegressionCommit, earliestRegression }`. `sharedRegressionCommit` is set when ≥80% of members regressed at the same commit → that's a deploy-induced cluster, fix once at the commit, not per-test.
-- `report brief.regressions` - `null` when this report neither opened nor resolved any regressions. When set: `{ newHere, resolvedHere }`. Lets you ask "did this CI run introduce/fix breakage?" without diffing against the previous run.
-- `report compare.summary.regressionsOpenedBetween` / `regressionsResolvedBetween` - drop-in deploy-window counts.
-- `stats.regressions` - project-wide rollup, scoped to the `--from` / `--to` window.
-
-#### Filtering the test roster by regression state
-
-| Want | Flag |
-|---|---|
-| Only currently-regressed tests | `test search --regressed-only` |
-| Tests that opened a regression in window | `test search --regressed-since <date>` |
-| Tests whose regression resolved in window | `test search --resolved-since <date>` (Note: only resolution date is filterable; combine with `--from`/`--to` for run-window scoping.) |
-| Sort by oldest open regression | `test search --sort regression-age` |
-
-Combine with `--tier`, `--project`, `--failure-category` like any other test filter.
-
-#### Decision rule (use this when interpreting `test brief`)
-
-If `regression` is non-null, the test is in an active green→red state - frame the analysis as **"what landed between `lastGreenCommit` and `regressedAtCommit`"**, not as "this test has been flaky." If `regression` is null but `signals.signatureOccurrenceCount > 1`, you're looking at a *recurring* signature on a test that never had a regression event - likely a chronic flake or a never-was-green test. Different fix.
-
-Excluded automatically from `regression list --active`, the `Active` widget tile, and `test search --regressed-only`: quarantined tests and tests whose latest outcome is `skipped`. If you need those, drop the `--active` filter and check `isActive` per row.
-
-#### Investigating an active regression
-
-1. **Check existing work.** `test brief.llmAnalysis` → hypothesis to verify. `feedback` set → trust the team note.
-2. **Pull evidence.** `pwrs-cli test failure-context <testId> --report-id <regression.regressedAtReportId>` - returns errorMessage, stackTrace, testSourceFrame, pageSnapshot, consoleEvents, networkEvents, gitCommit, gitDiff, ciBuild, environment, actionLog.
-3. **Classify.** `appFrame` in test tree → **test bug**. `appFrame` in app tree → **app bug**. No `appFrame` / framework-only → **infra**. HTTP errors in networkEvents → **app bug** at API layer.
-4. **Determine repo for `regressedAtCommit`.** Check `evidence.gitDiff` (test files → test repo, app files → app repo, both → monorepo), `gitCommit.branch`, `runContext.appCommit`/`deployedSha`, `ciBuild.buildHref`. If ambiguous, ask the user - don't guess.
-5. **Bisect.** `git log --oneline <lastGreen>..<regressed>` + `git diff <lastGreen>..<regressed> -- <suspect-file>` in the correct repo. If the suspect file isn't in the available repo, say so explicitly.
-6. **Cross-check.** `cluster.regressionContext.sharedRegressionCommit` → that commit broke ≥80% of the cluster. `signatureFirstSeen` recent → narrow bisect. Same failure cross-project → likely infra. `flakyTier=critical` + regression → don't declare fixed on one green.
-7. **Caveats to flag.** Force-push → SHAs unreachable. Squash merge → diff the PR branch. No git context → fall back to CI timestamps. `lastGreenCommit=null` → verify via `test history`. `flaky` outcome doesn't open/close regressions; confirm recovery with two consecutive greens.
-8. **Write up.** Reference: (a) commit SHA, (b) file:line changed, (c) file:line caught by test, (d) propagation path. Name what's missing.
-
-## Common gotchas
-
-- **`flakinessScore` is a percent (0–100), not a fraction.** Defaults flag at ≥ 2% (warning) / ≥ 5% (quarantine). Prefer `signals.flakyTier` - the server already classifies using the active config.
-- **`report compare` and `report brief` take UUID `reportId`s, not `#479`-style displayNumbers.** Use `report resolve 479` to convert. `compare` also accepts the keywords `latest` / `prev`.
-- **`report brief` is discriminated by `mode`.** `mode: 'summary'` carries `sampleUnclusteredFailures`; `mode: 'full'` (from `--with-failures`) carries `failedTests` instead. Full mode on a 50-failure report is ~100 KB - use sparingly.
-- **`--failure-category` values are heuristic-emitted strings.** Run `category list` first for exact spellings. The same vocabulary appears as `latestFailure.category`, `cluster.category`, and the `failureCategory` query param.
-- **`pwrs-cli attachment <url>` is HEAD-by-default.** It returns `{ url, status, contentType, bytes }` only. The URL is the answer in ~95% of cases - don't fetch the body unless the agent must read it. Pass `--inline` to add `encoding: "utf8" | "base64"` and `content`.
-- **`outcome` vocabulary**: `test history` runs and `report brief.stats` use the normalized values `passed | failed | flaky | skipped`. (Raw `expected` / `unexpected` are mapped server-side.)
-- **Pagination**: every list-returning command carries `total` + `hasMore`. When `hasMore: true`, pass `--offset` (where supported) or raise `--limit`.
-- **Errors are JSON on stderr**: failed calls emit `{"success": false, "error": "…", "kind": "http|config|unknown", …}` and exit non-zero. Parse both stdout and stderr.
+When `cluster` is present, or you need verdict field names, read `references/clusters.md` before choosing a fix target. When `regression` is present, or the user asks what broke recently, read `references/regressions.md` and follow its investigation steps. Before interpreting scores, categories, attachments, pagination, or command errors, read `references/gotchas.md`.
 
 ## Date filters
 
@@ -318,5 +203,9 @@ Failed calls emit `{"success": false, "error": "…", "kind": "http|config|unkno
 
 ## Loading the other docs
 
+- **`references/quick-reference.md`** - goal-to-command table, list defaults, and return shapes. Read when you need the command for a goal.
+- **`references/clusters.md`** - cluster anchors, lifecycle, and verdict vocabularies. Read when `cluster` is present or you need a verdict field.
+- **`references/regressions.md`** - regression commands, filters, and the investigation steps. Read when `regression` is present or the user asks what broke recently.
+- **`references/gotchas.md`** - score, category, attachment, pagination, and error-shape pitfalls. Read before interpreting those fields.
 - **`setup.md`** - one-time setup (server URL, API token, default project). Load only if the user asks about configuring `pwrs-cli`.
 - **`authoring.md`** - write commands (`analysis-submit`, `summary-submit`, `feedback`). Load only when the user explicitly asks you to author an analysis, submit a summary, or dissent on an existing one. Never overwrite a persisted analysis without that explicit ask.
