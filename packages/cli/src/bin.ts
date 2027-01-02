@@ -23,6 +23,7 @@ import {
   runReportResolve,
   runReportSummarySubmit,
 } from './commands/report.js';
+import { runSkillCommand } from './commands/skill.js';
 import { runStats } from './commands/stats.js';
 import { runProjectSummary, runReportSummary } from './commands/summary.js';
 import { runTagList } from './commands/tag.js';
@@ -101,6 +102,10 @@ const HELP = [
   'Config:',
   '  config set <server|token> <value>     Persist config to ~/.config/pwrs-cli/config.json',
   '  config get [<server|token>]            Show config (token masked)',
+  '',
+  'Skill install:',
+  '  skill install <assistant> [--scope user|project]',
+  '                                          Copy the playwright-reports skill for claude, codex, cursor, opencode, pi, or grok',
   '',
   'Common filters (where supported):',
   '  --project <p>                          Scope to a project',
@@ -267,6 +272,21 @@ const GROUP_HELP: Record<string, string> = {
     '',
     'Environment overrides (always win over saved config):',
     '  PWRS_SERVER_URL, PWRS_API_TOKEN',
+    '',
+  ].join('\n'),
+  skill: [
+    'pwrs-cli skill - install the playwright-reports skill',
+    '',
+    'Usage:',
+    '  pwrs-cli skill install <assistant> [--scope user|project]',
+    '',
+    'Assistants:',
+    '  claude                         ~/.claude/skills/playwright-reports',
+    '  codex, cursor, opencode, pi    ~/.agents/skills/playwright-reports',
+    '  grok                           ~/.grok/skills/playwright-reports',
+    '',
+    'Default scope is user. Pass --scope project to install into the current project.',
+    'The command copies the whole skill directory: SKILL.md, setup.md, authoring.md, and references/.',
     '',
   ].join('\n'),
   ping: [
@@ -478,6 +498,11 @@ async function dispatch(argv: string[]): Promise<void> {
 
   if (group === 'config') {
     await runConfigCommand(rest);
+    return;
+  }
+
+  if (group === 'skill') {
+    await runSkillCommand(rest);
     return;
   }
 

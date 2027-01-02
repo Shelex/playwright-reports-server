@@ -1,13 +1,13 @@
 {
   "name": "@shelex/pwrs-cli",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CLI exposing Playwright Reports Server data to coding agents (Claude Code, Codex, Copilot).",
   "type": "module",
   "bin": {
     "pwrs-cli": "./dist/bin.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-skill.mjs",
     "prepare": "npm run build",
     "dev": "tsc --watch",
     "lint": "biome check src",
@@ -15,11 +15,12 @@
     "format": "biome format src --write",
     "format:check": "biome format src",
     "typecheck": "tsc --noEmit",
-    "test": "node ../../apps/backend/node_modules/tsx/dist/cli.mjs --test src/client.test.ts",
-    "clean": "rm -rf dist"
+    "test": "node ../../apps/backend/node_modules/tsx/dist/cli.mjs --test src/client.test.ts src/commands/skill.test.ts",
+    "clean": "rm -rf dist skills"
   },
   "files": [
     "dist/**",
+    "skills/**",
     "README.md",
     "package.json"
   ],
