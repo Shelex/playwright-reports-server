@@ -31,7 +31,7 @@ The stuff that didn't fit in the main README without turning it into a novel. Ju
 - **[Analysis](./LLM-Analysis)**: how failure analysis is done and why - providers, the model registry, screenshots, the background queue.
 - **[Routing](./LLM-Routing)**: multi-model strategies (fusion, council, cascade, refine) per task - what each costs, when it helps, and how to experiment.
 - **[Selection](./LLM-Selection)**: how to choose a model - general recommendations for local (LM Studio / oMLX / Ollama) and remote (OpenRouter).
-- **[Code assistant](./Code-Assistant)**: hand your coding partner (`pwrs-cli` + Claude Code skill) access to the failure data so it can stop guessing what broke and pull real run history instead of poking around with `gh`, grep, and a web browser.
+- **[Code assistant](./Code-Assistant)**: hand your coding partner (`pwrs-cli` + the `playwright-reports` skill) access to the failure data so it can stop guessing what broke and pull real run history instead of poking around with `gh`, grep, and a web browser.
 
 ## Where things live in this repo
 
@@ -40,4 +40,4 @@ The stuff that didn't fit in the main README without turning it into a novel. Ju
 - `packages/shared/`: `@playwright-reports/shared` types and constants
 - `packages/reporter/`: [`@shelex/playwright-reporter`](https://www.npmjs.com/package/@shelex/playwright-reporter), the reporter plugin
 - `packages/cli/`: [`@shelex/pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli), the agent CLI
-- `packages/skill/`: Claude Code plugin that wraps the CLI
+- `packages/skill/`: the `playwright-reports` skill and Claude Code plugin that wrap the CLI

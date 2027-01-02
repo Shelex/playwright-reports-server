@@ -5,7 +5,7 @@ Give a coding agent (Claude Code, Mistral Vibe, Codex, Cursor, Continue, Copilot
 Two pieces responsible for this:
 
 - **[`@shelex/pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli)**: a tiny CLI. Zero runtime dependencies. JSON in, JSON out.
-- **`playwright-reports` Claude Code skill** (`packages/skill/`): a plugin plus a `SKILL.md` that tells Claude Code when to call the CLI and how to read what comes back.
+- **`playwright-reports` skill** (`packages/skill/skills/playwright-reports/`): a skill directory with `SKILL.md`, `setup.md`, `authoring.md`, and `references/`. It tells the agent when to call the CLI and how to read what comes back. Claude Code can also install it as a plugin.
 
 > ask your agent "*why is login test failing?*", "*what's flaky this week?*", "*what is the current state of the test project qa:main*" and it fetches the relevant context, and comes back with an answer based on the actual data.
 
@@ -35,7 +35,19 @@ pwrs-cli config set token <api-token>   # skip if the server runs without API_TO
 
 ---
 
-## Step 2a: wire it into Claude Code
+## Step 2: install the skill
+
+Install the whole skill directory. `SKILL.md` points at `setup.md`, `authoring.md`, and `references/`, so a lone `SKILL.md` is incomplete.
+
+The canonical copy lives at [`packages/skill/skills/playwright-reports`](https://github.com/Shelex/playwright-reports-server/tree/main/packages/skill/skills/playwright-reports). A checkout of this repo also exposes it through discovery links:
+
+- `.agents/skills/playwright-reports` (Codex, Cursor / Grok Build Agents Window, OpenCode, pi)
+- `.claude/skills/playwright-reports` (Claude Code)
+- `.grok/skills/playwright-reports` (Grok Build terminal)
+
+Those links help people working in this clone. Harnesses discover skills from the project they are opened in, or from the user home, so other projects still need an install.
+
+### Claude Code
 
 ```
 /plugin marketplace add shelex/playwright-reports-server
@@ -43,15 +55,6 @@ pwrs-cli config set token <api-token>   # skip if the server runs without API_TO
 ```
 
 That's it. The `playwright-reports` skill is now registered.
-
-Now ask Claude Code things like:
-
-> *"why is `X` test failing?"*
-> *"what's flaky this week?"*
-> *"triage the latest report"*
-> *"compare the last two reports for the `e2e` project"*
-
-The skill fetches context and answers. If your model is being stubborn about picking it up automatically, ask explicitly: *"using the playwright-reports skill, find what failed in the latest report"*. Works on the most reluctant llms.
 
 Want to build it from source locally?
 
@@ -68,21 +71,54 @@ pnpm --filter @shelex/pwrs-cli run build
 sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
 ```
 
----
+### Cross-harness
 
-## Step 2b: wire it into Codex / Cursor / Continue / anything else
+The [skills CLI](https://github.com/vercel-labs/skills) installs the skill for Claude Code, Codex, Cursor, OpenCode, pi, and other agents it supports:
 
-The CLI is just JSON-over-stdout. Any agent that can shell out can use it. Two options:
+```bash
+npx skills add Shelex/playwright-reports-server --skill playwright-reports
+```
 
-1. **Drop the SKILL.md into your assistant's rules.** Copy [`packages/skill/skills/playwright-reports/SKILL.md`](https://github.com/Shelex/playwright-reports-server/blob/main/packages/skill/skills/playwright-reports/SKILL.md) into:
-   - Codex CLI: `AGENTS.md`
-   - Cursor: `.cursor/rules`
-   - Continue: `config.json` system prompt
-   - GitHub Copilot Chat: workspace instructions
+That installs into the current project. Add `-g` for user scope:
 
-   The SKILL.md is portable text. It explains *when* to call `pwrs-cli` and *what* to expect in the output.
+```bash
+npx skills add Shelex/playwright-reports-server --skill playwright-reports -g
+```
 
-2. **Tell the agent the CLI exists.** With `pwrs-cli` on `$PATH`, say: *"use `pwrs-cli` to fetch Playwright report data when debugging tests. Run `pwrs-cli help` first to discover commands."* Most modern agents would understand.
+Target specific agents when needed:
+
+```bash
+npx skills add Shelex/playwright-reports-server --skill playwright-reports -a claude-code -a codex -a cursor -a opencode -a pi
+```
+
+### Manual copy
+
+Copy the whole `playwright-reports` directory into the harness skill folder. Do not copy only `SKILL.md`.
+
+| Harness | User folder | Project folder |
+|---------|-------------|----------------|
+| Claude Code | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
+| Codex, Cursor, OpenCode, pi | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
+| Grok Build terminal | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
+
+From a clone of this repo:
+
+```bash
+cp -R packages/skill/skills/playwright-reports ~/.agents/skills/playwright-reports
+```
+
+Swap the destination for the folder in the table. Restart or reload the harness after the copy so it picks up the skill.
+
+Now ask the agent things like:
+
+> *"why is `X` test failing?"*
+> *"what's flaky this week?"*
+> *"triage the latest report"*
+> *"compare the last two reports for the `e2e` project"*
+
+The skill fetches context and answers. If your model is being stubborn about picking it up automatically, ask explicitly: *"using the playwright-reports skill, find what failed in the latest report"*. Works on the most reluctant llms.
+
+The CLI is just JSON-over-stdout. Any agent that can shell out can also use it without the skill: with `pwrs-cli` on `$PATH`, say *"use `pwrs-cli` to fetch Playwright report data when debugging tests. Run `pwrs-cli help` first to discover commands."*
 
 ---
 
