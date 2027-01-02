@@ -10,7 +10,7 @@ What you get:
 - **Overview and Analytics dashboards**: statuses, pass-rate trends, slow tests, failure categories, failure clusters.
 - **Test flakiness & quarantine**: score test stability, optionally skip the noisiest.
 - **LLM failure analysis**: pick any OpenAI-compatible or Anthropic-format provider; analyses surface inline on each report and on the dashboard. Bring your own token casino.
-- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus Claude Code skill exposes failure context to Claude Code, Codex, Cursor, and the LLM-driven code assistant that drops next week.
+- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus the `playwright-reports` skill exposes failure context to Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, and other harnesses. See [Install the code assistant skill](#install-the-code-assistant-skill).
 - **Notifications**: send report details and summaries to Slack or any webhook. Event rules on upload, schedule rules on cron, delivery log. See [notifications docs](https://shelex.github.io/playwright-reports-server/Notifications).
 - **Pluggable storage**: local filesystem, S3-compatible, or Azure Blob, see [storage docs](https://shelex.github.io/playwright-reports-server/Storage).
 - **Granular cleanup**: retention rules per artifact type - traces, videos, screenshots, whole report folders, or records and history.  See [cleanup docs](https://shelex.github.io/playwright-reports-server/Cleanup).
@@ -63,6 +63,35 @@ docker run -p 3001:3001 -v /path/on/host:/app/data \
 
 Full deployment options: see **[Deployment](https://shelex.github.io/playwright-reports-server/Deployment)**.
 
+## Install the code assistant skill
+
+The skill lives at `packages/skill/skills/playwright-reports`. Install the whole directory (`SKILL.md`, `setup.md`, `authoring.md`, and `references/`). Do not paste only `SKILL.md` into `AGENTS.md` or `.cursor/rules`.
+
+**Claude Code**
+
+```
+/plugin marketplace add shelex/playwright-reports-server
+/plugin install playwright-reports
+```
+
+**Cross-harness**
+
+```bash
+npx skills add Shelex/playwright-reports-server --skill playwright-reports
+```
+
+Add `-g` to install at user scope instead of the current project.
+
+**Manual copy**
+
+Copy `packages/skill/skills/playwright-reports` to:
+
+- Claude Code: `~/.claude/skills/playwright-reports` or `.claude/skills/playwright-reports`
+- Codex, Cursor, OpenCode, pi: `~/.agents/skills/playwright-reports` or `.agents/skills/playwright-reports`
+- Grok Build terminal: `~/.grok/skills/playwright-reports` or `./.grok/skills/playwright-reports`
+
+A clone of this repo already links those three project folders to the canonical skill. Other projects still need an install. CLI setup and command reference: [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant).
+
 ## Documentation
 
 The detailed docs live in the **[docs site](https://shelex.github.io/playwright-reports-server/)**:
@@ -78,5 +107,5 @@ The detailed docs live in the **[docs site](https://shelex.github.io/playwright-
 | Analytics stats, trends, failure clustering strategies | [Analytics](https://shelex.github.io/playwright-reports-server/Analytics-Dashboard) |
 | Flakiness scoring, quarantine, reporter-side skip | [Test Management](https://shelex.github.io/playwright-reports-server/Test-Management) |
 | LLM analysis | [LLM Analysis](https://shelex.github.io/playwright-reports-server/LLM-Analysis) |
-| Claude Code / Codex / Cursor integration via `pwrs-cli` | [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant) |
+| Code assistant skill and `pwrs-cli` install | [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant) |
 | Slack & webhook notifications, event + schedule rules, templates, delivery log | [Notifications](https://shelex.github.io/playwright-reports-server/Notifications) |

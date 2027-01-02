@@ -304,6 +304,6 @@ The one hard cap is the per-report failed-test list:
 
 `latestFailure.appFrame` is the first non-Playwright stack frame, normalized to `"path:line"` - Playwright internals and `node_modules` are filtered server-side, so no `--with-stack` flag is needed.
 
-## Claude Code skill
+## Code assistant skill
 
-The `packages/skill` workspace ships a `SKILL.md` + `plugin.json` for Claude Code. See the root `readme.md` ("Code assistant integration as skill") for install instructions.
+The skill lives at `packages/skill/skills/playwright-reports` and is packaged for Claude Code under `packages/skill/.claude-plugin/plugin.json`. Install the whole skill directory. See the root `readme.md` ("Install the code assistant skill") and [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant) for install instructions.
