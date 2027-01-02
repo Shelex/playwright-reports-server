@@ -4,6 +4,7 @@ import {
   ROOT_CAUSE_CATEGORIES,
   type RootCauseCategory,
 } from '@playwright-reports/shared';
+import { stripPlaywrightCodeFrame } from '../../code-frame.js';
 import { testAnalyticsDb } from '../db/index.js';
 
 const KNOWN_CATEGORIES = new Set<string>(FAILURE_CATEGORIES);
@@ -19,7 +20,8 @@ export function isRootCauseCategory(value: string | undefined | null): value is 
 
 export function detectFailureCategory(errorMessage: string): FailureCategory {
   if (!errorMessage) return 'unknown';
-  const msg = errorMessage.trim();
+  const msg = stripPlaywrightCodeFrame(errorMessage);
+  if (!msg) return 'unknown';
   const lower = msg.toLowerCase();
 
   const errorNameMatch = msg.match(/^([A-Z][A-Za-z]*Error)\b/);

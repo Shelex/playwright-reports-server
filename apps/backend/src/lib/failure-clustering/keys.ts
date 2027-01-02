@@ -6,6 +6,7 @@
  *   global -> "global:<errorClass>:<sig>"  (location ignored)
  * Verb is not part of any key - same frame -> same cluster regardless of verb.
  */
+import { stripPlaywrightCodeFrame } from '../code-frame.js';
 import type { ParsedFailureDetails } from './extractors/failure-details.js';
 import { detectFixturePhase } from './extractors/fixture-context.js';
 import { extractLocator, normalizeLocator } from './extractors/locator.js';
@@ -50,7 +51,8 @@ export function keysFor(parsed: ParsedFailureDetails, routed: Route): string[] {
   if (routed.scope === 'global') {
     return [`${GLOBAL_PREFIX}${routed.errorClass}:${messageSignature(parsed.message)}`];
   }
-  const phase = detectFixturePhase(parsed.message);
+  const errorText = stripPlaywrightCodeFrame(parsed.message);
+  const phase = detectFixturePhase(errorText);
   if (phase && parsed.filePath) {
     return [`${FIXTURE_PREFIX}${phase}:${parsed.filePath}`];
   }
@@ -60,7 +62,7 @@ export function keysFor(parsed: ParsedFailureDetails, routed: Route): string[] {
   const locator = locatorKeyOf(parsed);
   if (locator) keys.push(`${LOCATOR_PREFIX}${locator}`);
   if (keys.length === 0) {
-    keys.push(`${MESSAGE_PREFIX}${messageSignature(parsed.message)}`);
+    keys.push(`${MESSAGE_PREFIX}${messageSignature(errorText)}`);
   }
   return keys;
 }

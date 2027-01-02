@@ -1,3 +1,4 @@
+import { stripPlaywrightCodeFrame } from '../../code-frame.js';
 import type { FixturePhase } from '../types.js';
 
 /**
@@ -20,8 +21,10 @@ const PHASE_PATTERNS: Array<{ phase: FixturePhase; pattern: RegExp }> = [
 
 export function detectFixturePhase(message: string | undefined): FixturePhase | undefined {
   if (!message) return undefined;
+  const text = stripPlaywrightCodeFrame(message);
+  if (!text) return undefined;
   for (const { phase, pattern } of PHASE_PATTERNS) {
-    if (pattern.test(message)) return phase;
+    if (pattern.test(text)) return phase;
   }
   return undefined;
 }
