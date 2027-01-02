@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { emitJson } from '../format.js';
 
@@ -13,36 +13,68 @@ export const SUPPORTED_ASSISTANTS = [
   'opencode',
   'pi',
   'grok',
+  'copilot',
+  'zcode',
+  'omp',
+  'gemini',
+  'qwen',
+  'zed',
+  'cline',
+  'kiro',
+  'devin',
+  'junie',
+  'roo',
+  'amp',
+  'factory',
+  'kilo',
+  'freebuff',
+  'antigravity',
 ] as const;
 export type AssistantName = (typeof SUPPORTED_ASSISTANTS)[number];
 export type InstallScope = 'user' | 'project';
 
+export type SkillPathOptions = {
+  home?: string;
+  cwd?: string;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
+};
+
 const REQUIRED_ENTRIES = ['SKILL.md', 'setup.md', 'authoring.md', 'references'] as const;
 
-const ASSISTANT_DIRS: Record<AssistantName, { user: string[]; project: string[] }> = {
-  claude: {
-    user: ['.claude', 'skills', SKILL_NAME],
-    project: ['.claude', 'skills', SKILL_NAME],
-  },
-  codex: {
-    user: ['.agents', 'skills', SKILL_NAME],
-    project: ['.agents', 'skills', SKILL_NAME],
-  },
-  cursor: {
-    user: ['.agents', 'skills', SKILL_NAME],
-    project: ['.agents', 'skills', SKILL_NAME],
-  },
+type FolderLayout = {
+  user: string[];
+  project: string[];
+};
+
+const ASSISTANT_FOLDERS: Record<AssistantName, FolderLayout> = {
+  claude: { user: ['.claude', 'skills'], project: ['.claude', 'skills'] },
+  codex: { user: ['.agents', 'skills'], project: ['.agents', 'skills'] },
+  cursor: { user: ['.cursor', 'skills'], project: ['.cursor', 'skills'] },
   opencode: {
-    user: ['.agents', 'skills', SKILL_NAME],
-    project: ['.agents', 'skills', SKILL_NAME],
+    user: ['.config', 'opencode', 'skills'],
+    project: ['.opencode', 'skills'],
   },
-  pi: {
-    user: ['.agents', 'skills', SKILL_NAME],
-    project: ['.agents', 'skills', SKILL_NAME],
-  },
-  grok: {
-    user: ['.grok', 'skills', SKILL_NAME],
-    project: ['.grok', 'skills', SKILL_NAME],
+  pi: { user: ['.pi', 'agent', 'skills'], project: ['.pi', 'skills'] },
+  grok: { user: ['.grok', 'skills'], project: ['.grok', 'skills'] },
+  copilot: { user: ['.copilot', 'skills'], project: ['.github', 'skills'] },
+  zcode: { user: ['.zcode', 'skills'], project: ['.zcode', 'skills'] },
+  omp: { user: ['.omp', 'agent', 'skills'], project: ['.omp', 'skills'] },
+  gemini: { user: ['.gemini', 'skills'], project: ['.gemini', 'skills'] },
+  qwen: { user: ['.qwen', 'skills'], project: ['.qwen', 'skills'] },
+  zed: { user: ['.agents', 'skills'], project: ['.agents', 'skills'] },
+  cline: { user: ['.cline', 'skills'], project: ['.cline', 'skills'] },
+  kiro: { user: ['.kiro', 'skills'], project: ['.kiro', 'skills'] },
+  devin: { user: ['.config', 'devin', 'skills'], project: ['.devin', 'skills'] },
+  junie: { user: ['.junie', 'skills'], project: ['.junie', 'skills'] },
+  roo: { user: ['.roo', 'skills'], project: ['.roo', 'skills'] },
+  amp: { user: ['.config', 'agents', 'skills'], project: ['.agents', 'skills'] },
+  factory: { user: ['.factory', 'skills'], project: ['.factory', 'skills'] },
+  kilo: { user: ['.kilo', 'skills'], project: ['.kilo', 'skills'] },
+  freebuff: { user: ['.agents', 'skills'], project: ['.agents', 'skills'] },
+  antigravity: {
+    user: ['.gemini', 'config', 'skills'],
+    project: ['.agents', 'skills'],
   },
 };
 
@@ -50,14 +82,89 @@ export function isAssistantName(value: string): value is AssistantName {
   return (SUPPORTED_ASSISTANTS as readonly string[]).includes(value);
 }
 
+function envValue(env: NodeJS.ProcessEnv, key: string): string | undefined {
+  const value = env[key]?.trim();
+  return value ? value : undefined;
+}
+
+function absoluteEnvPath(env: NodeJS.ProcessEnv, key: string): string | undefined {
+  const value = envValue(env, key);
+  if (!value || !isAbsolute(value)) return undefined;
+  return value;
+}
+
+function userHome(assistant: AssistantName, options: SkillPathOptions): string {
+  if (options.home) return options.home;
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  if (assistant === 'zcode' && platform === 'win32') {
+    const home = absoluteEnvPath(env, 'HOME');
+    if (home) return home;
+  }
+  return homedir();
+}
+
+function userSkillRoot(
+  assistant: AssistantName,
+  options: SkillPathOptions
+): { root: string; parts: string[] } {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const home = userHome(assistant, options);
+
+  if (assistant === 'opencode') {
+    const configDir =
+      absoluteEnvPath(env, 'OPENCODE_CONFIG_DIR') ??
+      join(absoluteEnvPath(env, 'XDG_CONFIG_HOME') ?? join(home, '.config'), 'opencode');
+    return { root: configDir, parts: ['skills', SKILL_NAME] };
+  }
+
+  if (assistant === 'pi') {
+    const agentDir = absoluteEnvPath(env, 'PI_CODING_AGENT_DIR') ?? join(home, '.pi', 'agent');
+    return { root: agentDir, parts: ['skills', SKILL_NAME] };
+  }
+
+  if (assistant === 'omp') {
+    const configured = absoluteEnvPath(env, 'PI_CODING_AGENT_DIR');
+    if (configured) return { root: configured, parts: ['skills', SKILL_NAME] };
+    const profile = envValue(env, 'OMP_PROFILE') ?? envValue(env, 'PI_PROFILE');
+    if (profile) {
+      return {
+        root: join(home, '.omp', 'profiles', profile, 'agent'),
+        parts: ['skills', SKILL_NAME],
+      };
+    }
+    return { root: join(home, '.omp', 'agent'), parts: ['skills', SKILL_NAME] };
+  }
+
+  if (assistant === 'kiro') {
+    const kiroHome = absoluteEnvPath(env, 'KIRO_HOME') ?? join(home, '.kiro');
+    return { root: kiroHome, parts: ['skills', SKILL_NAME] };
+  }
+
+  if (assistant === 'devin') {
+    if (platform === 'win32') {
+      const appData = absoluteEnvPath(env, 'APPDATA') ?? join(home, 'AppData', 'Roaming');
+      return { root: appData, parts: ['devin', 'skills', SKILL_NAME] };
+    }
+    const configHome = absoluteEnvPath(env, 'XDG_CONFIG_HOME') ?? join(home, '.config');
+    return { root: configHome, parts: ['devin', 'skills', SKILL_NAME] };
+  }
+
+  return { root: home, parts: [...ASSISTANT_FOLDERS[assistant].user, SKILL_NAME] };
+}
+
 export function skillDestination(
   assistant: AssistantName,
   scope: InstallScope,
-  options: { home?: string; cwd?: string } = {}
+  options: SkillPathOptions = {}
 ): string {
-  const dirs = ASSISTANT_DIRS[assistant][scope];
-  const root = scope === 'user' ? (options.home ?? homedir()) : (options.cwd ?? process.cwd());
-  return resolve(root, ...dirs);
+  if (scope === 'project') {
+    const root = options.cwd ?? process.cwd();
+    return resolve(root, ...ASSISTANT_FOLDERS[assistant].project, SKILL_NAME);
+  }
+  const { root, parts } = userSkillRoot(assistant, options);
+  return resolve(root, ...parts);
 }
 
 export function resolveSkillSource(fromDir = dirname(fileURLToPath(import.meta.url))): string {
@@ -105,6 +212,8 @@ export function installSkill(options: {
   source?: string;
   home?: string;
   cwd?: string;
+  platform?: NodeJS.Platform;
+  env?: NodeJS.ProcessEnv;
 }): {
   ok: true;
   skill: string;
@@ -129,6 +238,8 @@ export function installSkill(options: {
   const destination = skillDestination(assistant, scope, {
     home: options.home,
     cwd: options.cwd,
+    platform: options.platform,
+    env: options.env,
   });
 
   mkdirSync(dirname(destination), { recursive: true });
@@ -191,12 +302,11 @@ function skillHelp(): string {
     '  pwrs-cli skill install <assistant> [--scope user|project]',
     '',
     'Assistants:',
-    '  claude                         ~/.claude/skills/playwright-reports',
-    '  codex, cursor, opencode, pi    ~/.agents/skills/playwright-reports',
-    '  grok                           ~/.grok/skills/playwright-reports',
+    `  ${SUPPORTED_ASSISTANTS.join(', ')}`,
     '',
     'Default scope is user. Pass --scope project to install into the current project.',
     'The command copies the whole skill directory: SKILL.md, setup.md, authoring.md, and references/.',
+    'User installs use the platform home directory. Project installs use the current directory.',
     '',
   ].join('\n');
 }

@@ -1,22 +1,28 @@
 # Code assistant
 
-Give a coding assistant (Claude Code, Mistral Vibe, Codex, Cursor, Continue, Copilot Chat, or another assistant that is shipping next week) access to your reports data. Instead of inventing what went wrong, the agent has access to test history, LLM analyses, your feedback, and failure clusters from the server.
+Give a coding assistant (Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, GitHub Copilot, ZCode, OMP, or another assistant that reads a skill folder) access to your reports data. Instead of inventing what went wrong, the agent has access to test history, LLM analyses, your feedback, and failure clusters from the server.
 
 Two pieces responsible for this:
 
 - **[`@shelex/pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli)**: a tiny CLI. Zero runtime dependencies. JSON in, JSON out.
-- **`playwright-reports` skill** (`packages/skill/skills/playwright-reports/`): a skill directory with `SKILL.md`, `setup.md`, `authoring.md`, and `references/`. It tells the agent when to call the CLI and how to read what comes back. Claude Code can also install it as a plugin.
+- **`playwright-reports` skill** (`packages/skill/skills/playwright-reports/`): a skill directory with `SKILL.md`, `setup.md`, `authoring.md`, and `references/`. It tells the agent when to call the CLI and how to read what comes back. Claude Code, Codex, and the Grok Build terminal can also install it from this repo's Claude marketplace.
 
 > ask your agent "*why is login test failing?*", "*what's flaky this week?*", "*what is the current state of the test project qa:main*" and it fetches the relevant context, and comes back with an answer based on the actual data.
 
 ---
 
-## Step 1: install the CLI
+## Connect the CLI to an assistant
+
+The assistant can call the CLI only after three steps: install `pwrs-cli`, point it at the server, and install or point the skill so the assistant finds the instructions.
+
+### Step 1: install the CLI
 
 ```bash
 npm install -g @shelex/pwrs-cli
 pwrs-cli --help
 ```
+
+`pwrs-cli` has to be on the `PATH` the assistant uses when it runs a command.
 
 Point it at your server:
 
@@ -24,6 +30,8 @@ Point it at your server:
 pwrs-cli config set server https://reports.example.com
 pwrs-cli config set token <api-token>   # skip if the server runs without API_TOKEN
 ```
+
+The saved config lives at `~/.config/pwrs-cli/config.json` on Linux and macOS, and `%USERPROFILE%\.config\pwrs-cli\config.json` on Windows.
 
 **Env vars override the saved config** (handy for debugging):
 
@@ -33,60 +41,105 @@ pwrs-cli config set token <api-token>   # skip if the server runs without API_TO
 | `PWRS_API_TOKEN` | API token |
 | `PWRS_PROJECT` | Default `--project` for every command (explicit `--project` still wins) |
 
----
+Check the connection:
 
-## Step 2: install the skill
+```bash
+pwrs-cli ping
+```
+
+### Step 2: install or point the skill
 
 Install the whole skill directory. `SKILL.md` points at `setup.md`, `authoring.md`, and `references/`, so a lone `SKILL.md` is incomplete.
 
-The canonical copy lives at [`packages/skill/skills/playwright-reports`](https://github.com/Shelex/playwright-reports-server/tree/main/packages/skill/skills/playwright-reports). A checkout of this repo also exposes it through discovery links:
+The canonical copy lives at [`packages/skill/skills/playwright-reports`](https://github.com/Shelex/playwright-reports-server/tree/main/packages/skill/skills/playwright-reports). Assistants discover skills from the project they are opened in, or from the user skill folder. Install the skill into the project or the user folder.
 
-- `.agents/skills/playwright-reports` (Codex, Cursor / Grok Build Agents Window, OpenCode, pi)
-- `.claude/skills/playwright-reports` (Claude Code)
-- `.grok/skills/playwright-reports` (Grok Build terminal)
+#### Marketplace install
 
-Those links help people working in this clone. Assistants discover skills from the project they are opened in, or from the user home, so other projects still need an install.
+This repo publishes one marketplace, `.claude-plugin/marketplace.json`, named `playwright-reports-server`. The plugin is `playwright-reports`. Claude Code, Codex, and the Grok Build terminal can install from that marketplace.
 
-### Claude Code
+Claude Code, in a session:
 
 ```
 /plugin marketplace add shelex/playwright-reports-server
 /plugin install playwright-reports
 ```
 
-That's it. The `playwright-reports` skill is now registered.
-
-### Install with `pwrs-cli`
-
-The CLI ships the whole skill directory. After `pwrs-cli` is on `$PATH`:
+Codex reads `.claude-plugin/marketplace.json` as a legacy marketplace:
 
 ```bash
-pwrs-cli skill install <assistant>
+codex plugin marketplace add shelex/playwright-reports-server
+codex plugin add playwright-reports@playwright-reports-server
 ```
 
-`<assistant>` is one of `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. The default scope is user. Pass `--scope project` to install into the current project:
+Start a new Codex session after the install so the bundled skill loads.
+
+Grok Build terminal also reads `.claude-plugin/marketplace.json`:
 
 ```bash
-pwrs-cli skill install cursor
-pwrs-cli skill install cursor --scope project
+grok plugin marketplace add shelex/playwright-reports-server
+grok plugin install playwright-reports@playwright-reports-server --trust
 ```
 
-The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the files and destination. An unknown assistant fails with the supported names.
-
-| Assistant | User install | Project install (`--scope project`) |
-|-----------|--------------|-------------------------------------|
-| `claude` | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
-| `codex`, `cursor`, `opencode`, `pi` | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
-| `grok` | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
-
-Want to build it from source locally?
+Local checkout of this repo:
 
 ```
 /plugin marketplace add /path/to/playwright-reports-server
 /plugin install playwright-reports
 ```
 
-And symlink the local CLI build onto `$PATH`:
+```bash
+codex plugin marketplace add /path/to/playwright-reports-server
+codex plugin add playwright-reports@playwright-reports-server
+```
+
+```bash
+grok plugin marketplace add /path/to/playwright-reports-server
+grok plugin install playwright-reports@playwright-reports-server --trust
+```
+
+#### Install with `pwrs-cli`
+
+Cursor, OpenCode, and pi install with `pwrs-cli skill install`. The same command works for every supported assistant. The CLI ships the whole skill directory.
+
+```bash
+pwrs-cli skill install cursor
+pwrs-cli skill install opencode
+pwrs-cli skill install pi
+pwrs-cli skill install <assistant> --scope project
+```
+
+The default scope is user. The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the files and destination. It copies files. It does not create a symlink. An unknown assistant fails with the supported names.
+
+User installs use the platform home directory. On Linux and macOS that is `~`. On Windows it is `%USERPROFILE%`, except Devin, which uses `%APPDATA%`.
+
+| Assistant | User, Linux and macOS | User, Windows | Project (`--scope project`) |
+|-----------|------------------------|---------------|-----------------------------|
+| `claude` | `~/.claude/skills/playwright-reports` | `%USERPROFILE%\.claude\skills\playwright-reports` | `.claude/skills/playwright-reports` |
+| `codex` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `cursor` | `~/.cursor/skills/playwright-reports` | `%USERPROFILE%\.cursor\skills\playwright-reports` | `.cursor/skills/playwright-reports` |
+| `opencode` | `~/.config/opencode/skills/playwright-reports` | `%USERPROFILE%\.config\opencode\skills\playwright-reports` | `.opencode/skills/playwright-reports` |
+| `pi` | `~/.pi/agent/skills/playwright-reports` | `%USERPROFILE%\.pi\agent\skills\playwright-reports` | `.pi/skills/playwright-reports` |
+| `grok` | `~/.grok/skills/playwright-reports` | `%USERPROFILE%\.grok\skills\playwright-reports` | `.grok/skills/playwright-reports` |
+| `copilot` | `~/.copilot/skills/playwright-reports` | `%USERPROFILE%\.copilot\skills\playwright-reports` | `.github/skills/playwright-reports` |
+| `zcode` | `~/.zcode/skills/playwright-reports` | `%USERPROFILE%\.zcode\skills\playwright-reports` | `.zcode/skills/playwright-reports` |
+| `omp` | `~/.omp/agent/skills/playwright-reports` | `%USERPROFILE%\.omp\agent\skills\playwright-reports` | `.omp/skills/playwright-reports` |
+| `gemini` | `~/.gemini/skills/playwright-reports` | `%USERPROFILE%\.gemini\skills\playwright-reports` | `.gemini/skills/playwright-reports` |
+| `qwen` | `~/.qwen/skills/playwright-reports` | `%USERPROFILE%\.qwen\skills\playwright-reports` | `.qwen/skills/playwright-reports` |
+| `zed` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `cline` | `~/.cline/skills/playwright-reports` | `%USERPROFILE%\.cline\skills\playwright-reports` | `.cline/skills/playwright-reports` |
+| `kiro` | `~/.kiro/skills/playwright-reports` | `%USERPROFILE%\.kiro\skills\playwright-reports` | `.kiro/skills/playwright-reports` |
+| `devin` | `~/.config/devin/skills/playwright-reports` | `%APPDATA%\devin\skills\playwright-reports` | `.devin/skills/playwright-reports` |
+| `junie` | `~/.junie/skills/playwright-reports` | `%USERPROFILE%\.junie\skills\playwright-reports` | `.junie/skills/playwright-reports` |
+| `roo` | `~/.roo/skills/playwright-reports` | `%USERPROFILE%\.roo\skills\playwright-reports` | `.roo/skills/playwright-reports` |
+| `amp` | `~/.config/agents/skills/playwright-reports` | `%USERPROFILE%\.config\agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `factory` | `~/.factory/skills/playwright-reports` | `%USERPROFILE%\.factory\skills\playwright-reports` | `.factory/skills/playwright-reports` |
+| `kilo` | `~/.kilo/skills/playwright-reports` | `%USERPROFILE%\.kilo\skills\playwright-reports` | `.kilo/skills/playwright-reports` |
+| `freebuff` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `antigravity` | `~/.gemini/config/skills/playwright-reports` | `%USERPROFILE%\.gemini\config\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+
+On Windows, ZCode reads `HOME` when that variable is set. `pwrs-cli skill install zcode` follows the same rule. Cursor also reads `~/.agents/skills` and `%USERPROFILE%\.agents\skills`. OpenCode, pi, Copilot, and several other assistants also read those shared folders. The table is the folder this command writes.
+
+To build the CLI from source locally:
 
 ```bash
 pnpm install
@@ -94,23 +147,23 @@ pnpm --filter @shelex/pwrs-cli run build
 sudo ln -sf "$(pwd)/packages/cli/dist/bin.js" /usr/local/bin/pwrs-cli
 ```
 
-### Manual copy
+#### Manual copy
 
-Copy the whole `playwright-reports` directory into the assistant skill folder. Do not copy only `SKILL.md`.
+A manual whole-folder copy is the fallback. Copy the whole `playwright-reports` directory into the assistant skill folder from the table. Do not copy only `SKILL.md`.
 
-| Assistant | User folder | Project folder |
-|---------|-------------|----------------|
-| Claude Code | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
-| Codex, Cursor, OpenCode, pi | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
-| Grok Build terminal | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
-
-From a clone of this repo:
+Linux and macOS, from a clone of this repo:
 
 ```bash
-cp -R packages/skill/skills/playwright-reports ~/.agents/skills/playwright-reports
+cp -R packages/skill/skills/playwright-reports ~/.cursor/skills/playwright-reports
 ```
 
-Swap the destination for the folder in the table. Restart or reload the assistant after the copy so it picks up the skill.
+Windows PowerShell:
+
+```powershell
+Copy-Item -Recurse packages\skill\skills\playwright-reports $env:USERPROFILE\.cursor\skills\playwright-reports
+```
+
+Swap the destination for the folder in the table. Restart or reload the assistant after the copy so it picks up the skill. The skill then tells the assistant to run `pwrs-cli`.
 
 Now ask the agent things like:
 

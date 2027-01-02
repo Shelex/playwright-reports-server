@@ -10,7 +10,7 @@ What you get:
 - **Overview and Analytics dashboards**: statuses, pass-rate trends, slow tests, failure categories, failure clusters.
 - **Test flakiness & quarantine**: score test stability, optionally skip the noisiest.
 - **LLM failure analysis**: pick any OpenAI-compatible or Anthropic-format provider; analyses surface inline on each report and on the dashboard. Bring your own token casino.
-- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus the `playwright-reports` skill exposes failure context to Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, and other assistants. See [Install the code assistant skill](#install-the-code-assistant-skill).
+- **Code-agent integration**: the [`pwrs-cli`](https://www.npmjs.com/package/@shelex/pwrs-cli) plus the `playwright-reports` skill exposes failure context to Claude Code, Codex, Cursor, OpenCode, pi, Grok Build, GitHub Copilot, ZCode, OMP, and other assistants. See [Install the code assistant skill](#install-the-code-assistant-skill).
 - **Notifications**: send report details and summaries to Slack or any webhook. Event rules on upload, schedule rules on cron, delivery log. See [notifications docs](https://shelex.github.io/playwright-reports-server/Notifications).
 - **Pluggable storage**: local filesystem, S3-compatible, or Azure Blob, see [storage docs](https://shelex.github.io/playwright-reports-server/Storage).
 - **Granular cleanup**: retention rules per artifact type - traces, videos, screenshots, whole report folders, or records and history.  See [cleanup docs](https://shelex.github.io/playwright-reports-server/Cleanup).
@@ -67,33 +67,59 @@ Full deployment options: see **[Deployment](https://shelex.github.io/playwright-
 
 The skill lives at `packages/skill/skills/playwright-reports`. Install the whole directory (`SKILL.md`, `setup.md`, `authoring.md`, and `references/`). Do not paste only `SKILL.md` into `AGENTS.md` or `.cursor/rules`.
 
-**Claude Code**
+Connect the CLI first, then install or point the skill so the assistant can call it:
+
+```bash
+npm install -g @shelex/pwrs-cli
+pwrs-cli config set server https://reports.example.com
+pwrs-cli config set token <api-token>
+```
+
+**Marketplace**
+
+Claude Code, in a session:
 
 ```
 /plugin marketplace add shelex/playwright-reports-server
 /plugin install playwright-reports
 ```
 
+Codex reads this repo's Claude marketplace:
+
+```bash
+codex plugin marketplace add shelex/playwright-reports-server
+codex plugin add playwright-reports@playwright-reports-server
+```
+
+Grok Build terminal also reads that marketplace:
+
+```bash
+grok plugin marketplace add shelex/playwright-reports-server
+grok plugin install playwright-reports@playwright-reports-server --trust
+```
+
 **pwrs-cli**
 
-After installing `@shelex/pwrs-cli`:
+Cursor, OpenCode, and pi install with:
+
+```bash
+pwrs-cli skill install cursor
+pwrs-cli skill install opencode
+pwrs-cli skill install pi
+```
+
+The same command installs the skill for the other supported assistants:
 
 ```bash
 pwrs-cli skill install <assistant>
 pwrs-cli skill install <assistant> --scope project
 ```
 
-`<assistant>` is `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. The default scope is user. The command copies the whole skill directory and prints the destination.
+`<assistant>` is `claude`, `codex`, `cursor`, `opencode`, `pi`, `grok`, `copilot`, `zcode`, `omp`, `gemini`, `qwen`, `zed`, `cline`, `kiro`, `devin`, `junie`, `roo`, `amp`, `factory`, `kilo`, `freebuff`, or `antigravity`. The default scope is user. The command copies the whole skill directory and prints the destination. User installs go under the platform home directory: `~` on Linux and macOS, `%USERPROFILE%` on Windows. Devin user installs on Windows go to `%APPDATA%\devin\skills\playwright-reports`.
 
 **Manual copy**
 
-Copy `packages/skill/skills/playwright-reports` to:
-
-- Claude Code: `~/.claude/skills/playwright-reports` or `.claude/skills/playwright-reports`
-- Codex, Cursor, OpenCode, pi: `~/.agents/skills/playwright-reports` or `.agents/skills/playwright-reports`
-- Grok Build terminal: `~/.grok/skills/playwright-reports` or `./.grok/skills/playwright-reports`
-
-A clone of this repo already links those three project folders to the canonical skill. Other projects still need an install. CLI setup and command reference: [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant).
+Copy the whole `packages/skill/skills/playwright-reports` directory into that assistant's skill folder. A manual whole-folder copy is the fallback. Do not copy only `SKILL.md`. Folder list, Windows paths, and marketplace details: [Code Assistant Integration](https://shelex.github.io/playwright-reports-server/Code-Assistant).
 
 ## Documentation
 

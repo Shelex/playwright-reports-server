@@ -45,7 +45,7 @@ Equivalent env vars (override the saved config):
 - `PWRS_SERVER_URL`
 - `PWRS_API_TOKEN`
 
-Saved to `~/.config/pwrs-cli/config.json`. Tokens are masked in `config get` output. The CLI sends `Authorization: Bearer <token>` - the same scheme the reporter package uses. `pwrs-cli attachment` sends that header only when the URL is on the configured server's origin.
+Saved to `~/.config/pwrs-cli/config.json` on Linux and macOS, and `%USERPROFILE%\.config\pwrs-cli\config.json` on Windows. Tokens are masked in `config get` output. The CLI sends `Authorization: Bearer <token>` - the same scheme the reporter package uses. `pwrs-cli attachment` sends that header only when the URL is on the configured server's origin.
 
 ## Commands
 
@@ -123,13 +123,36 @@ pwrs-cli skill install <assistant> [--scope user|project]
                                               Copy the playwright-reports skill for one assistant
 ```
 
-`<assistant>` is `claude`, `codex`, `cursor`, `opencode`, `pi`, or `grok`. Default scope is user. The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the destination. An unknown assistant fails with the supported names.
+Default scope is user. The command copies `SKILL.md`, `setup.md`, `authoring.md`, and `references/`, then prints the destination. An unknown assistant fails with the supported names. The copy uses the platform home directory and path APIs, so the same command works on Windows, Linux, and macOS. It copies files and does not create a symlink.
 
-| Assistant | User | Project (`--scope project`) |
-|-----------|------|-----------------------------|
-| `claude` | `~/.claude/skills/playwright-reports` | `.claude/skills/playwright-reports` |
-| `codex`, `cursor`, `opencode`, `pi` | `~/.agents/skills/playwright-reports` | `.agents/skills/playwright-reports` |
-| `grok` | `~/.grok/skills/playwright-reports` | `./.grok/skills/playwright-reports` |
+User-scope installs land under the home directory: `~` on Linux and macOS, `%USERPROFILE%` on Windows. Devin user installs on Windows use `%APPDATA%\devin\skills\playwright-reports`.
+
+| Assistant | User, Linux and macOS | User, Windows | Project (`--scope project`) |
+|-----------|------------------------|---------------|-----------------------------|
+| `claude` | `~/.claude/skills/playwright-reports` | `%USERPROFILE%\.claude\skills\playwright-reports` | `.claude/skills/playwright-reports` |
+| `codex` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `cursor` | `~/.cursor/skills/playwright-reports` | `%USERPROFILE%\.cursor\skills\playwright-reports` | `.cursor/skills/playwright-reports` |
+| `opencode` | `~/.config/opencode/skills/playwright-reports` | `%USERPROFILE%\.config\opencode\skills\playwright-reports` | `.opencode/skills/playwright-reports` |
+| `pi` | `~/.pi/agent/skills/playwright-reports` | `%USERPROFILE%\.pi\agent\skills\playwright-reports` | `.pi/skills/playwright-reports` |
+| `grok` | `~/.grok/skills/playwright-reports` | `%USERPROFILE%\.grok\skills\playwright-reports` | `.grok/skills/playwright-reports` |
+| `copilot` | `~/.copilot/skills/playwright-reports` | `%USERPROFILE%\.copilot\skills\playwright-reports` | `.github/skills/playwright-reports` |
+| `zcode` | `~/.zcode/skills/playwright-reports` | `%USERPROFILE%\.zcode\skills\playwright-reports` | `.zcode/skills/playwright-reports` |
+| `omp` | `~/.omp/agent/skills/playwright-reports` | `%USERPROFILE%\.omp\agent\skills\playwright-reports` | `.omp/skills/playwright-reports` |
+| `gemini` | `~/.gemini/skills/playwright-reports` | `%USERPROFILE%\.gemini\skills\playwright-reports` | `.gemini/skills/playwright-reports` |
+| `qwen` | `~/.qwen/skills/playwright-reports` | `%USERPROFILE%\.qwen\skills\playwright-reports` | `.qwen/skills/playwright-reports` |
+| `zed` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `cline` | `~/.cline/skills/playwright-reports` | `%USERPROFILE%\.cline\skills\playwright-reports` | `.cline/skills/playwright-reports` |
+| `kiro` | `~/.kiro/skills/playwright-reports` | `%USERPROFILE%\.kiro\skills\playwright-reports` | `.kiro/skills/playwright-reports` |
+| `devin` | `~/.config/devin/skills/playwright-reports` | `%APPDATA%\devin\skills\playwright-reports` | `.devin/skills/playwright-reports` |
+| `junie` | `~/.junie/skills/playwright-reports` | `%USERPROFILE%\.junie\skills\playwright-reports` | `.junie/skills/playwright-reports` |
+| `roo` | `~/.roo/skills/playwright-reports` | `%USERPROFILE%\.roo\skills\playwright-reports` | `.roo/skills/playwright-reports` |
+| `amp` | `~/.config/agents/skills/playwright-reports` | `%USERPROFILE%\.config\agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `factory` | `~/.factory/skills/playwright-reports` | `%USERPROFILE%\.factory\skills\playwright-reports` | `.factory/skills/playwright-reports` |
+| `kilo` | `~/.kilo/skills/playwright-reports` | `%USERPROFILE%\.kilo\skills\playwright-reports` | `.kilo/skills/playwright-reports` |
+| `freebuff` | `~/.agents/skills/playwright-reports` | `%USERPROFILE%\.agents\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+| `antigravity` | `~/.gemini/config/skills/playwright-reports` | `%USERPROFILE%\.gemini\config\skills\playwright-reports` | `.agents/skills/playwright-reports` |
+
+On Windows, ZCode reads `HOME` when that variable is set. The install command follows the same rule for `zcode`.
 
 Environment overrides (always win over saved config):
 
